@@ -8,7 +8,8 @@ struct SceneHost: UIViewRepresentable {
     func makeUIView(context: Context) -> SCNView {
         let view = SCNView()
         view.scene = anatomy.scene
-        view.backgroundColor = UIColor(red:0.015,green:0.035,blue:0.075,alpha:1)
+        view.backgroundColor = .clear
+        view.isOpaque = false
         view.allowsCameraControl = true
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X

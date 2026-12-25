@@ -63,8 +63,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release view v0.2-demo >/dev/null 2>&1 || gh release create v0.2-demo --title "Meridian3D v0.2 (two modes)" --notes "Unsigned IPA for TrollStore. Educational prototype only."
-          gh release upload v0.2-demo Meridian3D-unsigned.ipa --clobber
+          gh release view v0.3-demo >/dev/null 2>&1 || gh release create v0.3-demo --title "Meridian3D v0.3 (immersive)" --notes "Unsigned IPA for TrollStore. Educational prototype only."
+          gh release upload v0.3-demo Meridian3D-unsigned.ipa --clobber
       - name: Build simulator app
         run: |
           set -euo pipefail
@@ -96,4 +96,4 @@ jobs:
         if: matrix.runner == 'macos-15'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload v0.2-demo screenshots/Meridian3D-iPhone-smoke.png --clobber
+        run: gh release upload v0.3-demo screenshots/Meridian3D-iPhone-smoke.png --clobber

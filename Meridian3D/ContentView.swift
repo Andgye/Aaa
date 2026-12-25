@@ -1,17 +1,40 @@
 import SwiftUI
 
+private enum HomeTab: String, CaseIterable {
+    case home = "首页"
+    case meridian = "经络"
+    case acupoint = "穴位"
+    case profile = "我的"
+
+    var icon: String {
+        switch self {
+        case .home: return "house.fill"
+        case .meridian: return "bolt.circle"
+        case .acupoint: return "circle.fill"
+        case .profile: return "person.fill"
+        }
+    }
+}
+
 struct ContentView: View {
     @State private var anatomy = AnatomyScene()
-    @State private var mode: ViewMode = .meridian
-    @State private var selectedID = "ST36"
+    @State private var mode: ViewMode = .holo
+    @State private var selectedID = "LI4"
+    @State private var visibleMeridians: Set<String> = Set(MeridianGroup.catalog.map { $0.code })
+    @State private var showMeridianPanel = true
     @State private var bodyLayer = true
     @State private var boneLayer = false
+    @State private var muscleLayer = false
     @State private var organLayer = true
-    @State private var meridianLayer = true
-    @State private var pointLayer = true
+    @State private var autoRotating = false
+    @State private var immersive = false
+    @State private var activeTab: HomeTab = .home
+    @State private var showDetail = false
     @State private var query = ""
 
-    private var selectedPoint: Acupoint { Acupoint.catalog.first(where: { $0.id == selectedID }) ?? Acupoint.catalog[0] }
+    private var selectedPoint: Acupoint {
+        Acupoint.catalog.first(where: { $0.id == selectedID }) ?? Acupoint.catalog[0]
+    }
     private var filteredPoints: [Acupoint] {
         guard !query.isEmpty else { return Acupoint.catalog }
         return Acupoint.catalog.filter {
@@ -22,283 +45,460 @@ struct ContentView: View {
     }
 
     var body: some View {
-        NavigationView {
-            ZStack {
-                Color(red: 0.012, green: 0.028, blue: 0.062).ignoresSafeArea()
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 16) {
-                        header
-                        modeSelector
-                        SceneHost(anatomy: anatomy) { id in
-                            selectedID = id
-                            if mode != .meridian { switchMode(.meridian) }
-                        }
-                        .frame(height: 430)
-                        .clipShape(RoundedRectangle(cornerRadius: 22))
-                        .overlay(alignment: .topLeading) {
-                            Text(mode == .meridian ? "MERIDIAN MODE • 拖动旋转 / 双指缩放" : "SKELETON MODE • 拖动旋转 / 双指缩放")
-                                .font(.system(size: 10, weight: .bold, design: .rounded)).tracking(1.0)
-                                .padding(10).background(.black.opacity(0.5), in: Capsule()).padding(12)
-                        }
-                        .overlay(alignment: .bottomTrailing) {
-                            Text("示意模型 · 非临床解剖数据").font(.system(size: 10, weight: .medium))
-                                .padding(8).background(.black.opacity(0.55), in: Capsule()).padding(10)
-                        }
-                        cameraPanel
-                        layerPanel
-                        if mode == .meridian {
-                            pointPanel
-                            referencePanel
+        ZStack {
+            backgroundGradient
+            SceneHost(anatomy: anatomy) { id in
+                selectedID = id
+                if mode != .holo { switchMode(.holo) }
+                anatomy.highlight(pointID: id)
+            }
+            .ignoresSafeArea()
+
+            if immersive {
+                VStack {
+                    HStack { Spacer(); exitImmersiveButton }
+                    Spacer()
+                }.padding(16)
+            } else {
+                GeometryReader { geo in
+                    let wide = geo.size.width >= 680
+                    VStack(spacing: 0) {
+                        topBar(wide: wide)
+                        if wide {
+                            HStack(alignment: .top, spacing: 12) {
+                                wideLeftMenu
+                                Spacer(minLength: 0)
+                                wideRightPanel
+                            }
+                            .padding(.horizontal, 18)
+                            Spacer()
+                            HStack(alignment: .bottom, spacing: 14) {
+                                pointCard
+                                Spacer()
+                                toolStack
+                            }.padding(.horizontal, 18).padding(.bottom, 10)
                         } else {
-                            skeletonPanel
+                            compactModeBar
+                            Spacer()
+                            HStack(alignment: .bottom, spacing: 8) {
+                                pointCard
+                                toolStack
+                            }.padding(.horizontal, 12).padding(.bottom, 8)
                         }
-                        disclaimer
-                    }.padding(16)
+                        if activeTab != .home {
+                            drawer
+                        }
+                        tabBar
+                    }
                 }
-            }.preferredColorScheme(.dark).navigationBarHidden(true)
+            }
         }
-        .navigationViewStyle(.stack)
-        .onChange(of: bodyLayer) { _ in updateLayers() }
-        .onChange(of: boneLayer) { _ in updateLayers() }
-        .onChange(of: organLayer) { _ in updateLayers() }
-        .onChange(of: meridianLayer) { _ in updateLayers() }
-        .onChange(of: pointLayer) { _ in updateLayers() }
-        .onChange(of: selectedID) { newID in anatomy.highlight(pointID: newID) }
+        .preferredColorScheme(.dark)
+        .sheet(isPresented: $showDetail) { detailSheet }
         .onAppear {
-            anatomy.setMode(mode)
-            updateLayers()
-            anatomy.highlight(pointID: selectedID)
+            switchMode(.holo)
+            anatomy.resetCamera()
         }
     }
 
-    // MARK: - Header & Mode Switch
+    // MARK: - Background
 
-    private var header: some View {
+    private var backgroundGradient: some View {
+        ZStack {
+            LinearGradient(colors: [
+                Color(red: 0.01, green: 0.045, blue: 0.13),
+                Color(red: 0.02, green: 0.09, blue: 0.24),
+                Color(red: 0.01, green: 0.035, blue: 0.10)
+            ], startPoint: .top, endPoint: .bottom)
+            RadialGradient(colors: [Color.cyan.opacity(0.16), Color.clear], center: .init(x: 0.5, y: 0.72), radius: 0.55)
+            Ellipse()
+                .fill(Color.blue.opacity(0.10))
+                .blur(radius: 40)
+                .frame(width: 420, height: 90)
+                .offset(y: 240)
+        }
+        .ignoresSafeArea()
+    }
+
+    // MARK: - Top Bar
+
+    private func topBar(wide: Bool) -> some View {
         HStack {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("MERIDIAN 3D").font(.system(size: 12, weight: .black, design: .rounded)).tracking(3).foregroundColor(.cyan)
-                Text("经络 · 数字人体").font(.system(size: 26, weight: .bold, design: .rounded))
-                Text("全息经络与人体骨骼三维探索").font(.system(size: 12)).foregroundColor(.white.opacity(0.55))
+            VStack(alignment: .leading, spacing: 2) {
+                Text("MERIDIAN 3D").font(.system(size: wide ? 12 : 10, weight: .black, design: .rounded)).tracking(3).foregroundColor(.cyan)
+                Text(wide ? "经络 · 数字人体" : "经络数字人体").font(.system(size: wide ? 22 : 18, weight: .bold, design: .rounded))
             }
             Spacer()
-            Image(systemName: "waveform.path.ecg").font(.system(size: 28, weight: .light)).foregroundColor(.cyan)
-        }.foregroundColor(.white)
+            Button { immersive = true } label: {
+                Image(systemName: "viewfinder").font(.system(size: 16, weight: .semibold))
+                    .foregroundColor(.cyan).padding(10)
+                    .background(Color.white.opacity(0.08), in: Circle())
+            }.buttonStyle(.plain)
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, wide ? 18 : 14)
+        .padding(.top, 8)
     }
 
-    private var modeSelector: some View {
-        HStack(spacing: 10) {
-            modeButton("经络穴位", subtitle: "MERIDIAN", icon: "bolt.circle", active: mode == .meridian, tint: .cyan) {
-                switchMode(.meridian)
-            }
-            modeButton("人体骨骼", subtitle: "SKELETON", icon: "figure.stand", active: mode == .skeleton, tint: .yellow) {
-                switchMode(.skeleton)
-            }
-        }
+    private var exitImmersiveButton: some View {
+        Button { immersive = false } label: {
+            Label("退出全屏", systemImage: "xmark")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(.white).padding(10)
+                .background(.black.opacity(0.55), in: Capsule())
+        }.buttonStyle(.plain)
     }
 
-    private func modeButton(_ title: String, subtitle: String, icon: String, active: Bool, tint: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundColor(active ? tint : .white.opacity(0.55))
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.system(size: 14, weight: .bold)).foregroundColor(active ? .white : .white.opacity(0.65))
-                    Text(subtitle).font(.system(size: 9, weight: .black, design: .rounded)).tracking(1.5)
-                        .foregroundColor(active ? tint : .white.opacity(0.35))
-                }
-                Spacer()
+    // MARK: - Mode Switching
+
+    private var compactModeBar: some View {
+        HStack(spacing: 6) {
+            ForEach([ViewMode.holo, .skeleton, .muscle, .organ], id: \.self) { m in
+                modeCard(m, compact: true)
             }
-            .padding(.horizontal, 14).padding(.vertical, 12)
-            .background(active ? tint.opacity(0.16) : Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
-            .overlay(
-                RoundedRectangle(cornerRadius: 15)
-                    .stroke(active ? tint.opacity(0.75) : Color.white.opacity(0.08), lineWidth: active ? 1.5 : 1)
-            )
+        }.padding(.horizontal, 12)
+    }
+
+    private func modeCard(_ m: ViewMode, compact: Bool) -> some View {
+        let active = (mode == m)
+        return Button { switchMode(m) } label: {
+            VStack(spacing: compact ? 3 : 6) {
+                Image(systemName: modeIcon(m))
+                    .font(.system(size: compact ? 15 : 18, weight: .semibold))
+                Text(m.title)
+                    .font(.system(size: compact ? 10 : 11, weight: .semibold))
+            }
+            .foregroundColor(active ? .cyan : .white.opacity(0.65))
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, compact ? 8 : 10)
+            .background(active ? Color.cyan.opacity(0.18) : Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(active ? Color.cyan.opacity(0.8) : Color.white.opacity(0.08), lineWidth: active ? 1.5 : 1))
+        }.buttonStyle(.plain)
+    }
+
+    private func modeIcon(_ m: ViewMode) -> String {
+        switch m {
+        case .holo: return "bolt.circle"
+        case .skeleton: return "figure.stand"
+        case .muscle: return "figure.walk"
+        case .organ: return "heart.fill"
         }
-        .buttonStyle(.plain)
     }
 
     private func switchMode(_ newMode: ViewMode) {
         mode = newMode
-        let skeleton = (newMode == .skeleton)
         bodyLayer = true
-        boneLayer = skeleton
-        organLayer = !skeleton
-        meridianLayer = !skeleton
-        pointLayer = !skeleton
+        boneLayer = (newMode == .skeleton || newMode == .muscle || newMode == .organ)
+        muscleLayer = (newMode == .muscle)
+        organLayer = (newMode == .holo || newMode == .organ)
         anatomy.setMode(newMode)
-        updateLayers()
+        anatomy.setLayerVisibility(
+            bodyVisible: bodyLayer,
+            bonesVisible: boneLayer,
+            musclesVisible: muscleLayer,
+            organsVisible: organLayer,
+            meridiansVisible: (newMode == .holo),
+            pointsVisible: (newMode == .holo)
+        )
+        anatomy.setVisibleMeridians(visibleMeridians)
+        anatomy.highlight(pointID: selectedID)
     }
 
-    // MARK: - Camera & Layers
+    // MARK: - Wide Layout Panels
 
-    private var cameraPanel: some View {
-        HStack(spacing: 8) {
-            cameraButton("正面", "viewfinder") { anatomy.showFront() }
-            cameraButton("背面", "arrow.uturn.backward") { anatomy.showBack() }
-            cameraButton("左侧", "arrow.left") { anatomy.showLeft() }
-            cameraButton("右侧", "arrow.right") { anatomy.showRight() }
-        }
-        .padding(10)
-        .background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private func cameraButton(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            VStack(spacing: 5) {
-                Image(systemName: icon).font(.system(size: 14, weight: .semibold))
-                Text(title).font(.system(size: 11, weight: .semibold))
+    private var wideLeftMenu: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ForEach(0..<5, id: \.self) { i in
+                let item = leftItems[i]
+                Button { item.action() } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: item.icon).font(.system(size: 18, weight: .semibold))
+                            .foregroundColor(item.tint).frame(width: 26)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(item.title).font(.system(size: 13, weight: .bold)).foregroundColor(.white)
+                            Text(item.subtitle).font(.system(size: 10)).foregroundColor(.white.opacity(0.5))
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 11)).foregroundColor(.white.opacity(0.4))
+                    }
+                    .padding(11)
+                    .background(item.active ? Color.cyan.opacity(0.20) : Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
+                    .overlay(RoundedRectangle(cornerRadius: 14).stroke(item.active ? Color.cyan.opacity(0.7) : Color.clear, lineWidth: 1))
+                }.buttonStyle(.plain)
             }
-            .foregroundColor(.cyan)
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .background(Color.cyan.opacity(0.08), in: RoundedRectangle(cornerRadius: 11))
         }
-        .buttonStyle(.plain)
+        .frame(width: 205)
     }
 
-    private var layerPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("人体图层", "LAYERS")
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                layerToggle("轮廓", icon: "person.fill", value: $bodyLayer, color: .cyan)
-                layerToggle("骨骼", icon: "figure.stand", value: $boneLayer, color: .yellow)
-                layerToggle("脏器", icon: "heart.fill", value: $organLayer, color: .orange)
-                layerToggle("经络", icon: "waveform.path.ecg", value: $meridianLayer, color: .yellow)
-                layerToggle("穴位", icon: "circle.fill", value: $pointLayer, color: .yellow)
+    private var leftItems: [(title: String, subtitle: String, icon: String, tint: Color, active: Bool, action: () -> Void)] {
+        [
+            ("数字人体", "全息显现", "person.fill", .cyan, mode == .holo, { switchMode(.holo) }),
+            ("骨骼系统", "骨架立示", "figure.stand", .yellow, mode == .skeleton, { switchMode(.skeleton) }),
+            ("肌肉系统", "肌群示意", "figure.walk", .red, mode == .muscle, { switchMode(.muscle) }),
+            ("内脏器官", "脏腑示意", "heart.fill", .orange, mode == .organ, { switchMode(.organ) }),
+            ("经络系统", "循行筛选", "bolt.circle", .green, activeTab == .meridian, { activeTab = .meridian })
+        ]
+    }
+
+    private var wideRightPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 8) {
+                ForEach([("arrow.triangle.2.circlepath", "旋转"), ("plus.magnifyingglass", "放大"), ("minus.magnifyingglass", "缩小"), ("arrow.counterclockwise", "重置")], id: \.0) { item in
+                    Button {
+                        if item.0 == "arrow.triangle.2.circlepath" { toggleRotate() }
+                        else if item.0 == "plus.magnifyingglass" { anatomy.zoom(factor: 0.85) }
+                        else if item.0 == "minus.magnifyingglass" { anatomy.zoom(factor: 1.18) }
+                        else { resetView() }
+                    } label: {
+                        VStack(spacing: 3) {
+                            Image(systemName: item.0).font(.system(size: 14, weight: .semibold)).foregroundColor(.cyan)
+                            Text(item.1).font(.system(size: 10)).foregroundColor(.white.opacity(0.75))
+                        }.frame(width: 54, height: 52).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 12))
+                    }.buttonStyle(.plain)
+                }
             }
-            Text("模型由程序化几何体构成，用于交互与空间关系演示；不代表经临床验证的解剖结构。")
-                .font(.system(size: 11)).foregroundColor(.white.opacity(0.48))
-        }.padding(15).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
-    }
-
-    private func layerToggle(_ title: String, icon: String, value: Binding<Bool>, color: Color) -> some View {
-        Toggle(isOn: value) {
-            Label(title, systemImage: icon).font(.system(size: 11, weight: .semibold)).foregroundColor(color)
-        }
-        .toggleStyle(SwitchToggleStyle(tint: .cyan))
-    }
-
-    // MARK: - Meridian Mode Panels
-
-    private var pointPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                sectionTitle("穴位知识库", "ACUPOINTS")
-                Spacer()
-                Text("\(Acupoint.catalog.count) 个常用穴").font(.caption2).foregroundColor(.cyan)
+            glassCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("模式切换").font(.system(size: 12, weight: .bold)).foregroundColor(.white)
+                    LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                        ForEach([ViewMode.holo, .skeleton, .muscle, .organ], id: \.self) { m in modeCard(m, compact: false) }
+                    }
+                }
             }
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundColor(.cyan)
-                TextField("搜索穴位、编号或经络", text: $query).font(.system(size: 13))
-            }.padding(11).background(Color.black.opacity(0.24), in: RoundedRectangle(cornerRadius: 12))
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    ForEach(filteredPoints) { point in
-                        Button { selectedID = point.id } label: {
-                            VStack(spacing: 3) {
-                                Text(point.name).font(.system(size: 13, weight: .bold))
-                                Text(point.code).font(.system(size: 9, weight: .medium)).opacity(0.65)
+            if mode == .holo {
+                glassCard {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text("经络显示").font(.system(size: 12, weight: .bold))
+                            Spacer()
+                            Toggle("", isOn: Binding(get: { showMeridianPanel }, set: { new in
+                                showMeridianPanel = new
+                                visibleMeridians = new ? Set(MeridianGroup.catalog.map { $0.code }) : []
+                                anatomy.setVisibleMeridians(visibleMeridians)
+                            })).toggleStyle(SwitchToggleStyle(tint: .cyan)).labelsHidden()
+                        }
+                        if showMeridianPanel {
+                            ForEach(MeridianGroup.catalog) { group in
+                                Button {
+                                    if visibleMeridians.contains(group.code) { visibleMeridians.remove(group.code) }
+                                    else { visibleMeridians.insert(group.code) }
+                                    anatomy.setVisibleMeridians(visibleMeridians)
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: visibleMeridians.contains(group.code) ? "checkmark.square.fill" : "square")
+                                            .foregroundColor(Color(group.color))
+                                        Circle().fill(Color(group.color)).frame(width: 8, height: 8)
+                                        Text(group.name).font(.system(size: 11)).foregroundColor(.white.opacity(0.88))
+                                        Spacer()
+                                    }
+                                }.buttonStyle(.plain)
                             }
-                            .foregroundColor(selectedID == point.id ? .black : .white)
-                            .padding(.horizontal, 13).padding(.vertical, 9)
-                            .background(selectedID == point.id ? Color.cyan : Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
                         }
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: 9) {
-                HStack {
-                    Text(selectedPoint.name).font(.system(size: 23, weight: .bold))
-                    Text(selectedPoint.code).font(.system(size: 11, weight: .bold)).foregroundColor(.cyan)
-                        .padding(5).background(.cyan.opacity(0.12), in: Capsule())
-                    Spacer()
-                }
-                Text(selectedPoint.meridian).font(.system(size: 12, weight: .semibold)).foregroundColor(.cyan)
-                infoRow("传统定位", selectedPoint.location)
-                infoRow("传统应用", selectedPoint.traditionalUse)
-                if let classical = selectedPoint.classicalText {
-                    infoRow("经典原文", classical)
-                }
-                infoRow("现代说明", selectedPoint.modernNote)
-                infoRow("注意事项", selectedPoint.caution)
-                infoRow("资料出处", selectedPoint.source)
-            }.padding(14).background(Color.cyan.opacity(0.07), in: RoundedRectangle(cornerRadius: 14))
-            Text("资料版本：\(Acupoint.datasetVersion) · 原文与现代解释分列，未经专家审校与临床校准。")
-                .font(.system(size: 10)).foregroundColor(.white.opacity(0.45))
-        }.padding(15).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
+        }
+        .frame(width: 240)
     }
 
-    private var referencePanel: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            sectionTitle("疼痛与传统理论", "REFERENCE")
-            Text("可将身体不适部位作为学习入口，了解传统经络理论中常见的相关讨论。当前版本仅展示穴位资料，不进行病因推断、自动诊断或治疗推荐。")
-                .font(.system(size: 12)).foregroundColor(.white.opacity(0.72)).fixedSize(horizontal: false, vertical: true)
+    private func glassCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        content().padding(12).background(Color.white.opacity(0.07), in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.white.opacity(0.08), lineWidth: 1))
+    }
+
+    // MARK: - Compact Tools & Point Card
+
+    private var toolStack: some View {
+        VStack(spacing: 8) {
+            toolButton("arrow.triangle.2.circlepath") { toggleRotate() }
+            toolButton("plus.magnifyingglass") { anatomy.zoom(factor: 0.85) }
+            toolButton("minus.magnifyingglass") { anatomy.zoom(factor: 1.18) }
+            toolButton("arrow.counterclockwise") { resetView() }
+            toolButton("bolt.circle") { activeTab = (activeTab == .meridian ? .home : .meridian) }
+        }
+    }
+
+    private func toolButton(_ icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 14, weight: .semibold))
+                .foregroundColor(.cyan).frame(width: 36, height: 36)
+                .background(Color.white.opacity(0.10), in: Circle())
+                .overlay(Circle().stroke(Color.cyan.opacity(0.25), lineWidth: 1))
+        }.buttonStyle(.plain)
+    }
+
+    private var pointCard: some View {
+        VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Label("经络理论", systemImage: "book.closed").font(.system(size: 11, weight: .semibold))
-                Label("辨证讨论", systemImage: "text.book.closed").font(.system(size: 11, weight: .semibold))
-                Label("安全提示", systemImage: "cross.case").font(.system(size: 11, weight: .semibold))
-            }.foregroundColor(.cyan)
-        }.padding(15).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
-    }
-
-    // MARK: - Skeleton Mode Panel
-
-    private var skeletonPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("骨骼结构示意", "SKELETON")
-            Text("本模式在全息人体轮廓中叠加程序化骨骼，便于观察脊柱、胸廓、骨盆与四肢关节的相对位置。骨骼为几何示意，非医学影像或临床解剖模型。")
-                .font(.system(size: 12)).foregroundColor(.white.opacity(0.72)).fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 8) {
-                skeletonRow("颅骨与下颌", "person.crop.circle", "头颅与下颌骨示意")
-                skeletonRow("分段脊柱", "chevron.up", "颈椎 7 节 · 胸椎 12 节 · 腰椎 5 节 · 骶骨")
-                skeletonRow("胸廓与肋骨", "heart.fill", "12 对肋骨 · 胸骨 · 锁骨 · 肩胛骨")
-                skeletonRow("骨盆", "square.grid.2x2", "髂骨 · 耻骨 · 坐骨与骶骨连接")
-                skeletonRow("四肢与关节", "figure.walk", "肱尺桡骨 · 股胫腓骨 · 手足骨与关节高亮")
+                Circle().fill(Color(MeridianGroup.color(forMeridian: selectedPoint.meridian))).frame(width: 10, height: 10)
+                Text(selectedPoint.name).font(.system(size: 18, weight: .bold)).foregroundColor(.yellow)
+                Text("(\(selectedPoint.code))").font(.system(size: 12, weight: .semibold)).foregroundColor(.white.opacity(0.85))
+                Spacer()
             }
-        }.padding(15).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
+            Text(selectedPoint.meridian).font(.system(size: 11, weight: .semibold)).foregroundColor(.cyan)
+            Text(selectedPoint.traditionalUse).font(.system(size: 11)).foregroundColor(.white.opacity(0.78)).lineLimit(2)
+            Button { showDetail = true } label: {
+                HStack(spacing: 4) {
+                    Text("查看详情").font(.system(size: 11, weight: .bold))
+                    Image(systemName: "chevron.right").font(.system(size: 10))
+                }.foregroundColor(.cyan)
+            }.buttonStyle(.plain)
+        }
+        .padding(12)
+        .frame(width: 220, alignment: .leading)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.cyan.opacity(0.25), lineWidth: 1))
     }
 
-    private func skeletonRow(_ title: String, _ icon: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundColor(.yellow).frame(width: 22)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 12, weight: .bold)).foregroundColor(.white)
-                Text(detail).font(.system(size: 11)).foregroundColor(.white.opacity(0.58))
+    // MARK: - Drawer & Tab Bar
+
+    private var drawer: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Text(activeTab == .meridian ? "经络显示" : (activeTab == .acupoint ? "穴位速查" : "关于本应用"))
+                    .font(.system(size: 15, weight: .bold))
+                Spacer()
+                Button { activeTab = .home } label: {
+                    Image(systemName: "xmark").font(.system(size: 13)).foregroundColor(.white.opacity(0.7))
+                }.buttonStyle(.plain)
             }
-            Spacer()
-        }.padding(10).background(Color.yellow.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
+            if activeTab == .meridian {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(MeridianGroup.catalog) { group in
+                            let on = visibleMeridians.contains(group.code)
+                            Button {
+                                if on { visibleMeridians.remove(group.code) } else { visibleMeridians.insert(group.code) }
+                                anatomy.setVisibleMeridians(visibleMeridians)
+                            } label: {
+                                HStack(spacing: 6) {
+                                    Circle().fill(Color(group.color)).frame(width: 8, height: 8)
+                                    Text(group.shortName).font(.system(size: 11, weight: .semibold))
+                                }
+                                .foregroundColor(on ? .white : .white.opacity(0.45))
+                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .background(on ? Color(group.color).opacity(0.22) : Color.white.opacity(0.06), in: Capsule())
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+                HStack(spacing: 12) {
+                    drawerToggle("轮廓", isOn: $bodyLayer) { anatomy.setLayerVisibility(bodyVisible: bodyLayer, bonesVisible: boneLayer, musclesVisible: muscleLayer, organsVisible: organLayer, meridiansVisible: true, pointsVisible: true) }
+                    drawerToggle("骨骼", isOn: $boneLayer) { anatomy.setLayerVisibility(bodyVisible: bodyLayer, bonesVisible: boneLayer, musclesVisible: muscleLayer, organsVisible: organLayer, meridiansVisible: true, pointsVisible: true) }
+                    drawerToggle("脏器", isOn: $organLayer) { anatomy.setLayerVisibility(bodyVisible: bodyLayer, bonesVisible: boneLayer, musclesVisible: muscleLayer, organsVisible: organLayer, meridiansVisible: true, pointsVisible: true) }
+                }
+            } else if activeTab == .acupoint {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundColor(.cyan)
+                    TextField("搜索穴位、编号或经络", text: $query).font(.system(size: 13))
+                }.padding(9).background(Color.black.opacity(0.25), in: RoundedRectangle(cornerRadius: 10))
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        ForEach(filteredPoints) { point in
+                            Button {
+                                selectedID = point.id
+                                switchMode(.holo)
+                                anatomy.highlight(pointID: point.id)
+                                activeTab = .home
+                            } label: {
+                                VStack(spacing: 2) {
+                                    Text(point.name).font(.system(size: 12, weight: .bold))
+                                    Text(point.code).font(.system(size: 9)).opacity(0.65)
+                                }
+                                .foregroundColor(selectedID == point.id ? .black : .white)
+                                .padding(.horizontal, 10).padding(.vertical, 7)
+                                .background(selectedID == point.id ? Color.cyan : Color.white.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+                            }.buttonStyle(.plain)
+                        }
+                    }
+                }
+            } else {
+                Text("经络 · 数字人体 \(Acupoint.datasetVersion)　\(Acupoint.catalog.count) 个常用穴。三维模型与穴位坐标均为程序化示意，未经临床校准，不得用于诊断、针刺或艾灸。")
+                    .font(.system(size: 11)).foregroundColor(.white.opacity(0.72))
+            }
+        }
+        .padding(12)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+        .padding(.horizontal, 12)
     }
 
-    // MARK: - Common
-
-    private var disclaimer: some View {
-        Text("重要说明：本应用是传统文化与三维交互学习工具，不是医疗器械或诊疗服务。穴位定位为文字学习参考，三维点位未经人体测量校准；疼痛部位与经络对应不等于现代医学诊断。请勿据此自行针刺、艾灸或延误就医。")
-            .font(.system(size: 11)).foregroundColor(.white.opacity(0.55)).padding(.horizontal, 3).padding(.bottom, 18)
+    private func drawerToggle(_ title: String, isOn: Binding<Bool>, onChange: @escaping () -> Void) -> some View {
+        Toggle(isOn: Binding(get: { isOn.wrappedValue }, set: { isOn.wrappedValue = $0; onChange() })) {
+            Text(title).font(.system(size: 11, weight: .semibold))
+        }.toggleStyle(SwitchToggleStyle(tint: .cyan))
     }
 
-    private func sectionTitle(_ title: String, _ english: String) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(english).font(.system(size: 9, weight: .black, design: .rounded)).tracking(2).foregroundColor(.cyan.opacity(0.7))
-            Text(title).font(.system(size: 17, weight: .bold))
-        }.foregroundColor(.white)
+    private var tabBar: some View {
+        HStack(spacing: 0) {
+            ForEach(HomeTab.allCases, id: \.self) { tab in
+                Button { activeTab = (activeTab == tab ? .home : tab) } label: {
+                    VStack(spacing: 3) {
+                        Image(systemName: tab.icon).font(.system(size: 17, weight: activeTab == tab ? .bold : .regular))
+                        Text(tab.rawValue).font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundColor(activeTab == tab ? .cyan : .white.opacity(0.55))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                    .background(activeTab == tab ? Color.cyan.opacity(0.10) : Color.clear)
+                }.buttonStyle(.plain)
+            }
+        }
+        .background(.ultraThinMaterial)
+        .overlay(Rectangle().fill(Color.white.opacity(0.10)).frame(height: 1), alignment: .top)
+    }
+
+    // MARK: - Detail Sheet
+
+    private var detailSheet: some View {
+        NavigationView {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack {
+                        Text(selectedPoint.name).font(.system(size: 28, weight: .bold))
+                        Text(selectedPoint.code).font(.system(size: 12, weight: .bold)).foregroundColor(.cyan)
+                            .padding(6).background(Color.cyan.opacity(0.14), in: Capsule())
+                    }
+                    Text(selectedPoint.meridian).font(.system(size: 13, weight: .semibold)).foregroundColor(.cyan)
+                    infoRow("传统定位", selectedPoint.location)
+                    infoRow("传统应用", selectedPoint.traditionalUse)
+                    if let classical = selectedPoint.classicalText {
+                        infoRow("经典原文", classical)
+                    }
+                    infoRow("现代说明", selectedPoint.modernNote)
+                    infoRow("注意事项", selectedPoint.caution)
+                    infoRow("资料出处", selectedPoint.source)
+                    Text("资料版本：\(Acupoint.datasetVersion) · 原文与现代解释分列，未经专家审校与临床校准。")
+                        .font(.system(size: 10)).foregroundColor(.white.opacity(0.45))
+                }.padding(18)
+            }
+            .navigationTitle("穴位详情")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .navigationBarTrailing) {
+                    Button("完成") { showDetail = false }
+                }
+            }
+        }
+        .preferredColorScheme(.dark)
     }
 
     private func infoRow(_ title: String, _ detail: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(title).font(.system(size: 11, weight: .bold)).foregroundColor(.white.opacity(0.52))
-            Text(detail).font(.system(size: 12)).foregroundColor(.white.opacity(0.88)).fixedSize(horizontal: false, vertical: true)
-        }
+            Text(detail).font(.system(size: 13)).foregroundColor(.white.opacity(0.90)).fixedSize(horizontal: false, vertical: true)
+        }.padding(12).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private func updateLayers() {
-        anatomy.setLayers(
-            bodyVisible: bodyLayer,
-            bonesVisible: boneLayer,
-            organsVisible: organLayer,
-            meridiansVisible: meridianLayer,
-            pointsVisible: pointLayer
-        )
+    // MARK: - Actions
+
+    private func toggleRotate() {
+        autoRotating = anatomy.toggleAutoRotate()
+    }
+
+    private func resetView() {
+        autoRotating = false
+        anatomy.resetCamera()
+        switchMode(.holo)
     }
 }
