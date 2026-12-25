@@ -28,6 +28,7 @@ final class AnatomyScene {
         bones.isHidden = !bonesVisible
         organs.isHidden = !organsVisible
         meridians.isHidden = !meridiansVisible
+        points.isHidden = !meridiansVisible
     }
 
     private func material(_ color: UIColor, alpha: CGFloat = 1, emission: UIColor = .black, roughness: CGFloat = 0.5) -> SCNMaterial {
