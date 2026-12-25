@@ -54,7 +54,7 @@ final class AnatomyScene {
     var onModelStatusChanged: ((String) -> Void)?
 
     init() {
-        scene.background.contents = nil
+        scene.background = nil
         humanRoot.addChildNode(modelRoot)
         humanRoot.addChildNode(meridians)
         humanRoot.addChildNode(points)
@@ -154,7 +154,7 @@ final class AnatomyScene {
         guard let cameraNode else { return }
         let target = SCNVector3(0, 0.90, 0)
         let d = SCNVector3(cameraNode.position.x - target.x, cameraNode.position.y - target.y, cameraNode.position.z - target.z)
-        let clamped = min(max(factor, 0.6), 1.6)
+        let clamped = Float(min(max(factor, 0.6), 1.6))
         SCNTransaction.begin()
         SCNTransaction.animationDuration = 0.25
         cameraNode.position = SCNVector3(target.x + d.x * clamped, target.y + d.y * clamped, target.z + d.z * clamped)
@@ -311,9 +311,10 @@ final class AnatomyScene {
         return m
     }
 
-    /// 将示意坐标系映射到真实解剖模型的米制尺度（脚底 y=0，身高约 1.8m）。
+    /// 将示意坐标系映射到真实解剖模型的米制尺度（脚底 y=0，身高约 1.72m）。
+    /// 比例由 GLB 皮肤网格包围盒反推：y∈[0,1.7194]、x∈[-0.333,0.333]、z∈[-0.146,0.146]。
     private func mapPoint(_ p: SCNVector3) -> SCNVector3 {
-        let s: Float = 0.545
+        let s: Float = 0.515
         return SCNVector3(p.x * s, (p.y + 1.5) * s, p.z * s)
     }
 
