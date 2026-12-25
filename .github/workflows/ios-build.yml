@@ -84,13 +84,16 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish unsigned IPA to public release
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           TAG="v0.4-anatomy"
           gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Meridian3D v0.4 (Real Anatomy + Immersive UI)" --notes "Unsigned IPA for TrollStore. Real anatomy GLB with six layers plus immersive four-mode UI. Educational prototype only; not clinically validated."
-          gh release upload "$TAG" Meridian3D-unsigned.ipa --clobber --name "Meridian3D-v0.4-anatomy-${{ matrix.runner }}.ipa"
+          ASSET="Meridian3D-v0.4-anatomy-${{ matrix.runner }}.ipa"
+          cp Meridian3D-unsigned.ipa "$ASSET"
+          gh release upload "$TAG" "$ASSET" --clobber
       - name: Build simulator app
         run: |
           set -euo pipefail
@@ -119,8 +122,11 @@ jobs:
           if-no-files-found: error
           retention-days: 30
       - name: Publish simulator screenshot to release
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release upload "v0.4-anatomy" screenshots/Meridian3D-iPhone-smoke.png --clobber --name "Meridian3D-v0.4-simulator-${{ matrix.runner }}.png"
+          ASSET="Meridian3D-v0.4-simulator-${{ matrix.runner }}.png"
+          cp screenshots/Meridian3D-iPhone-smoke.png "$ASSET"
+          gh release upload "v0.4-anatomy" "$ASSET" --clobber
