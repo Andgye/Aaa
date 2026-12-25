@@ -12,6 +12,9 @@ struct SceneHost: UIViewRepresentable {
         view.allowsCameraControl = true
         view.autoenablesDefaultLighting = false
         view.antialiasingMode = .multisampling4X
+        view.preferredFramesPerSecond = 60
+        view.isPlaying = true
+        view.rendersContinuously = true
         view.defaultCameraController.inertiaEnabled = true
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handleTap(_:)))
         view.addGestureRecognizer(tap)
