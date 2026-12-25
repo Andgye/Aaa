@@ -7,7 +7,7 @@ concurrency:
   group: ios-cloud-build-${{ github.ref }}
   cancel-in-progress: false
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     strategy:
@@ -57,6 +57,14 @@ jobs:
           path: Meridian3D-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
+      - name: Publish IPA to public release
+        if: matrix.runner == 'macos-15'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release view v0.2-demo >/dev/null 2>&1 || gh release create v0.2-demo --title "Meridian3D v0.2 (two modes)" --notes "Unsigned IPA for TrollStore. Educational prototype only."
+          gh release upload v0.2-demo Meridian3D-unsigned.ipa --clobber
       - name: Build simulator app
         run: |
           set -euo pipefail
@@ -84,3 +92,8 @@ jobs:
           path: screenshots/Meridian3D-iPhone-smoke.png
           if-no-files-found: error
           retention-days: 30
+      - name: Publish simulator screenshot to public release
+        if: matrix.runner == 'macos-15'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh release upload v0.2-demo screenshots/Meridian3D-iPhone-smoke.png --clobber
