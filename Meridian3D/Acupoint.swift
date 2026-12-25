@@ -1,7 +1,7 @@
 import Foundation
 import SceneKit
 
-struct Acupoint: Identifiable, Hashable {
+struct Acupoint: Identifiable {
     let id: String
     let name: String
     let meridian: String
