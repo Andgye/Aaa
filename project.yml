@@ -1,0 +1,21 @@
+name: Meridian3D
+options:
+  bundleIdPrefix: com.andgye
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  Meridian3D:
+    type: application
+    platform: iOS
+    deploymentTarget: "16.0"
+    sources:
+      - path: Meridian3D
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.andgye.meridian3d
+        PRODUCT_NAME: Meridian3D
+        SWIFT_VERSION: "5.0"
+        TARGETED_DEVICE_FAMILY: "1,2"
+        INFOPLIST_KEY_CFBundleDisplayName: "经络数字人体"
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        GENERATE_INFOPLIST_FILE: YES
