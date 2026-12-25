@@ -30,15 +30,20 @@ struct SceneHost: UIViewRepresentable {
         weak var sceneView: SCNView?
         var onSelect: (String) -> Void
         init(onSelect: @escaping (String) -> Void) { self.onSelect = onSelect }
+
         @objc func handleTap(_ gesture: UITapGestureRecognizer) {
             guard let view = sceneView else { return }
             let point = gesture.location(in: view)
             let hits = view.hitTest(point, options: [.searchMode: SCNHitTestSearchMode.all.rawValue])
-            if let name = hits.first(where: { hit in
-                guard let n = hit.node.name else { return false }
-                return Acupoint.catalog.contains(where: { $0.id == n })
-            })?.node.name {
-                onSelect(name)
+            for hit in hits {
+                var node: SCNNode? = hit.node
+                while let current = node {
+                    if let name = current.name, Acupoint.catalog.contains(where: { $0.id == name }) {
+                        onSelect(name)
+                        return
+                    }
+                    node = current.parent
+                }
             }
         }
     }
