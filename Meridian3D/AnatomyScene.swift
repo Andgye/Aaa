@@ -206,7 +206,6 @@ final class AnatomyScene {
             return material
         }
     }
-    }
 
     private func applyVisibility() {
         for (key, node) in modelGroups {
