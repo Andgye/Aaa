@@ -11,7 +11,7 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
       - name: Show toolchain
@@ -38,7 +38,6 @@ jobs:
         run: |
           set -euo pipefail
           unzip -t Meridian3D-unsigned.ipa
-          APP="Payload/Meridian3D.app"
           unzip -q Meridian3D-unsigned.ipa -d verify
           APP="verify/Payload/Meridian3D.app"
           test -d "$APP"
@@ -48,9 +47,36 @@ jobs:
           test -f "$APP/$EXEC"
           xcrun lipo -archs "$APP/$EXEC" | grep -q 'arm64'
           file "$APP/$EXEC"
+      - name: Build simulator app
+        run: |
+          set -euo pipefail
+          xcodebuild -project Meridian3D.xcodeproj -scheme Meridian3D -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim CODE_SIGNING_ALLOWED=NO build
+      - name: Launch on iPhone Simulator and capture screen
+        run: |
+          set -euo pipefail
+          SIMULATOR_ID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ && /Booted/ {print $2; exit}')
+          if [ -z "$SIMULATOR_ID" ]; then
+            SIMULATOR_ID=$(xcrun simctl list devices available | awk -F '[()]' '/iPhone/ {print $2; exit}')
+          fi
+          test -n "$SIMULATOR_ID"
+          xcrun simctl boot "$SIMULATOR_ID" 2>/dev/null || true
+          xcrun simctl bootstatus "$SIMULATOR_ID" -b
+          APP_PATH="build-sim/Build/Products/Debug-iphonesimulator/Meridian3D.app"
+          test -d "$APP_PATH"
+          xcrun simctl install "$SIMULATOR_ID" "$APP_PATH"
+          xcrun simctl launch "$SIMULATOR_ID" com.andgye.meridian3d
+          sleep 12
+          mkdir -p screenshots
+          xcrun simctl io "$SIMULATOR_ID" screenshot screenshots/Meridian3D-iPhone-smoke.png
       - uses: actions/upload-artifact@v4
         with:
           name: Meridian3D-unsigned-IPA
           path: Meridian3D-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Meridian3D-simulator-screenshot
+          path: screenshots/Meridian3D-iPhone-smoke.png
           if-no-files-found: error
           retention-days: 30
