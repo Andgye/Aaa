@@ -232,12 +232,18 @@ final class AnatomyScene {
     }
 
     private func prepareMaterials(in root: SCNNode) {
-        root.enumerateChildNodes { node, _ in
-            guard let geometry = node.geometry else { return }
-            let copies = geometry.materials.map { $0.copy() as! SCNMaterial }
-            self.originalMaterials[ObjectIdentifier(node)] = copies
-            geometry.materials = copies
+        // The converter places each anatomy layer's mesh directly on its group root.
+        // Traverse the root itself as well as descendants so the six top-level meshes
+        // receive independent, restorable materials.
+        func prepare(_ node: SCNNode) {
+            if let geometry = node.geometry {
+                let copies = geometry.materials.map { $0.copy() as! SCNMaterial }
+                self.originalMaterials[ObjectIdentifier(node)] = copies
+                geometry.materials = copies
+            }
+            node.childNodes.forEach { prepare($0) }
         }
+        prepare(root)
     }
 
     private func applyMaterials() {
@@ -251,29 +257,32 @@ final class AnatomyScene {
         ]
 
         for (groupName, groupNode) in modelGroups {
-            groupNode.enumerateChildNodes { node, _ in
-                guard let geometry = node.geometry else { return }
-                let originals = self.originalMaterials[ObjectIdentifier(node)] ?? geometry.materials
-                geometry.materials = originals.map { original in
-                    let material = original.copy() as! SCNMaterial
-                    if self.currentMode == .holo {
-                        let tint = palette[groupName] ?? palette["skin"]!
-                        material.diffuse.contents = tint.withAlphaComponent(0.42)
-                        material.emission.contents = tint
-                        material.emission.intensity = 0.85
-                        material.transparency = groupName == "skin" ? 0.18 : 0.88
-                        material.blendMode = .add
-                        material.writesToDepthBuffer = false
-                        material.isDoubleSided = true
-                    } else if groupName == "skin" {
-                        material.transparency = 0.16
-                        material.blendMode = .alpha
-                        material.writesToDepthBuffer = false
-                        material.isDoubleSided = true
+            func apply(_ node: SCNNode) {
+                if let geometry = node.geometry {
+                    let originals = self.originalMaterials[ObjectIdentifier(node)] ?? geometry.materials
+                    geometry.materials = originals.map { original in
+                        let material = original.copy() as! SCNMaterial
+                        if self.currentMode == .holo {
+                            let tint = palette[groupName] ?? palette["skin"]!
+                            material.diffuse.contents = tint.withAlphaComponent(0.42)
+                            material.emission.contents = tint
+                            material.emission.intensity = 0.85
+                            material.transparency = groupName == "skin" ? 0.18 : 0.88
+                            material.blendMode = .add
+                            material.writesToDepthBuffer = false
+                            material.isDoubleSided = true
+                        } else if groupName == "skin" {
+                            material.transparency = 0.16
+                            material.blendMode = .alpha
+                            material.writesToDepthBuffer = false
+                            material.isDoubleSided = true
+                        }
+                        return material
                     }
-                    return material
                 }
+                node.childNodes.forEach { apply($0) }
             }
+            apply(groupNode)
         }
     }
 
