@@ -132,7 +132,15 @@ final class AnatomyScene {
                 self.applyMaterials()
                 self.applyVisibility()
                 self.showFront()
-                self.notify("高清\(sex.title)人体模型已载入 · 六类独立解剖图层")
+
+                let expectedGroups = ["skin", "skeleton", "muscles", "organs", "vessels", "nerves"]
+                let detectedGroups = expectedGroups.filter { self.modelGroups[$0] != nil }
+                let missingGroups = expectedGroups.filter { self.modelGroups[$0] == nil }
+                if missingGroups.isEmpty {
+                    self.notify("高清\\(sex.title)人体模型已载入 · 已识别全部 6 类解剖图层")
+                } else {
+                    self.notify("高清\\(sex.title)模型已载入 · 识别到 \\(detectedGroups.count)/6 类图层；未识别：\\(missingGroups.joined(separator: "、"))")
+                }
             }
         }
     }
@@ -165,31 +173,39 @@ final class AnatomyScene {
         ]
 
         for (groupName, groupNode) in modelGroups {
+            // Some GLB systems can carry geometry on the system root itself.
+            // Style the root and every descendant so no top-level mesh is missed.
+            styleMaterials(on: groupNode, groupName: groupName, palette: palette)
             groupNode.enumerateChildNodes { node, _ in
-                guard let geometry = node.geometry else { return }
-                let originals = self.originalMaterials[ObjectIdentifier(node)] ?? geometry.materials
-                geometry.materials = originals.map { original in
-                    let material = original.copy() as! SCNMaterial
-                    if self.currentMode == .hologram {
-                        let tint = palette[groupName] ?? palette["skin"]!
-                        material.diffuse.contents = tint.withAlphaComponent(0.42)
-                        material.emission.contents = tint
-                        material.emission.intensity = 0.85
-                        material.transparency = groupName == "skin" ? 0.20 : 0.88
-                        material.blendMode = .add
-                        material.writesToDepthBuffer = false
-                        material.isDoubleSided = true
-                    } else if groupName == "skin" {
-                        // A translucent outer shell keeps internal structures visible.
-                        material.transparency = 0.16
-                        material.blendMode = .alpha
-                        material.writesToDepthBuffer = false
-                        material.isDoubleSided = true
-                    }
-                    return material
-                }
+                self.styleMaterials(on: node, groupName: groupName, palette: palette)
             }
         }
+    }
+
+    private func styleMaterials(on node: SCNNode, groupName: String, palette: [String: UIColor]) {
+        guard let geometry = node.geometry else { return }
+        let originals = originalMaterials[ObjectIdentifier(node)] ?? geometry.materials
+        geometry.materials = originals.map { original in
+            let material = original.copy() as! SCNMaterial
+            if currentMode == .hologram {
+                let tint = palette[groupName] ?? palette["skin"]!
+                material.diffuse.contents = tint.withAlphaComponent(0.42)
+                material.emission.contents = tint
+                material.emission.intensity = 0.85
+                material.transparency = groupName == "skin" ? 0.20 : 0.88
+                material.blendMode = .add
+                material.writesToDepthBuffer = false
+                material.isDoubleSided = true
+            } else if groupName == "skin" {
+                // A translucent outer shell keeps internal structures visible.
+                material.transparency = 0.16
+                material.blendMode = .alpha
+                material.writesToDepthBuffer = false
+                material.isDoubleSided = true
+            }
+            return material
+        }
+    }
     }
 
     private func applyVisibility() {
