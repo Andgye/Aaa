@@ -3,25 +3,35 @@ on:
   push:
     branches: [ main ]
   workflow_dispatch:
+permissions:
+  contents: read
 jobs:
   build:
     runs-on: macos-14
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          swift --version
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
+      - name: Validate generated project
+        run: test -d Meridian3D.xcodeproj
       - name: Build unsigned iOS app
         run: |
-          xcodebuild -project Meridian3D.xcodeproj -scheme Meridian3D -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+          xcodebuild -project Meridian3D.xcodeproj -scheme Meridian3D -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
       - name: Package unsigned IPA
         run: |
-          APP_PATH=$(find ~/Library/Developer/Xcode/DerivedData -path '*/Build/Products/Release-iphoneos/Meridian3D.app' -print -quit)
+          APP_PATH="build/Build/Products/Release-iphoneos/Meridian3D.app"
           test -d "$APP_PATH"
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
-          /usr/bin/zip -r Meridian3D-unsigned.ipa Payload
+          /usr/bin/zip -qry Meridian3D-unsigned.ipa Payload
+          unzip -l Meridian3D-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
           name: Meridian3D-unsigned-IPA
