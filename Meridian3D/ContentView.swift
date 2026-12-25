@@ -32,10 +32,7 @@ struct ContentView: View {
                     VStack(alignment: .leading, spacing: 16) {
                         header
                         modeSelector
-                        SceneHost(anatomy: anatomy) { id in
-                            selectedID = id
-                            if mode != .hologram { switchMode(.hologram) }
-                        }
+                        SceneHost(anatomy: anatomy)
                         .frame(height: 430)
                         .clipShape(RoundedRectangle(cornerRadius: 22))
                         .overlay(alignment: .topLeading) {
@@ -266,32 +263,18 @@ struct ContentView: View {
         }.padding(15).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
     }
 
-    // MARK: - Skeleton Mode Panel
+    // MARK: - Anatomy Mode Panel
 
-    private var skeletonPanel: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("真实解剖结构", "ANATOMY ATLAS")
-            Text("当前显示经授权的高精度人体解剖模型，可分别查看骨骼、肌肉、器官、血管与神经。点击图层开关即可独立显隐；模型用于教育与可视化，不用于诊断。")
-                .font(.system(size: 12)).foregroundColor(.white.opacity(0.72)).fixedSize(horizontal: false, vertical: true)
-            VStack(spacing: 8) {
-                skeletonRow("颅骨与下颌", "person.crop.circle", "头颅与下颌骨示意")
-                skeletonRow("分段脊柱", "chevron.up", "颈椎 7 节 · 胸椎 12 节 · 腰椎 5 节 · 骶骨")
-                skeletonRow("胸廓与肋骨", "heart.fill", "12 对肋骨 · 胸骨 · 锁骨 · 肩胛骨")
-                skeletonRow("骨盆", "square.grid.2x2", "髂骨 · 耻骨 · 坐骨与骶骨连接")
-                skeletonRow("四肢与关节", "figure.walk", "肱尺桡骨 · 股胫腓骨 · 手足骨与关节高亮")
-            }
+    private var anatomyInfoPanel: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            sectionTitle("真实解剖模型", "ANATOMY ATLAS")
+            Text("当前接入男女全身解剖 GLB 资产。可通过上方图层开关查看模型中可识别的皮肤、骨骼、肌肉、器官、血管与神经结构。各结构是否成功识别，以模型加载后的实际显示为准。")
+                .font(.system(size: 12)).foregroundColor(.white.opacity(0.72))
+                .fixedSize(horizontal: false, vertical: true)
+            Text("经络路径与穴位尚未完成真实人体表面配准；当前穴位资料用于知识查阅，不代表三维人体上的精准定位。")
+                .font(.system(size: 11, weight: .semibold)).foregroundColor(.yellow.opacity(0.9))
+                .fixedSize(horizontal: false, vertical: true)
         }.padding(15).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
-    }
-
-    private func skeletonRow(_ title: String, _ icon: String, _ detail: String) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundColor(.yellow).frame(width: 22)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 12, weight: .bold)).foregroundColor(.white)
-                Text(detail).font(.system(size: 11)).foregroundColor(.white.opacity(0.58))
-            }
-            Spacer()
-        }.padding(10).background(Color.yellow.opacity(0.06), in: RoundedRectangle(cornerRadius: 11))
     }
 
     // MARK: - Common
