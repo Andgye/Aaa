@@ -26,6 +26,8 @@ struct ContentView: View {
     @State private var boneLayer = false
     @State private var muscleLayer = false
     @State private var organLayer = true
+    @State private var vesselLayer = true
+    @State private var nerveLayer = false
     @State private var autoRotating = false
     @State private var immersive = false
     @State private var activeTab: HomeTab = .home
@@ -209,14 +211,16 @@ struct ContentView: View {
         boneLayer = (newMode == .skeleton || newMode == .muscle || newMode == .organ)
         muscleLayer = (newMode == .muscle)
         organLayer = (newMode == .holo || newMode == .organ)
+        vesselLayer = (newMode == .holo || newMode == .organ)
+        nerveLayer = false
         anatomy.setMode(newMode)
         anatomy.setLayers(
             skin: bodyLayer,
             skeleton: boneLayer,
             muscles: muscleLayer,
             organs: organLayer,
-            vessels: (newMode == .holo || newMode == .organ),
-            nerves: false
+            vessels: vesselLayer,
+            nerves: nerveLayer
         )
         anatomy.setVisibleMeridians(visibleMeridians)
         anatomy.highlight(pointID: selectedID)
@@ -400,10 +404,15 @@ struct ContentView: View {
                         }
                     }
                 }
-                HStack(spacing: 12) {
-                    drawerToggle("轮廓", isOn: $bodyLayer) { applyLayerToggles() }
-                    drawerToggle("骨骼", isOn: $boneLayer) { applyLayerToggles() }
-                    drawerToggle("脏器", isOn: $organLayer) { applyLayerToggles() }
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 14) {
+                        drawerToggle("皮肤", isOn: $bodyLayer) { applyLayerToggles() }
+                        drawerToggle("骨骼", isOn: $boneLayer) { applyLayerToggles() }
+                        drawerToggle("肌肉", isOn: $muscleLayer) { applyLayerToggles() }
+                        drawerToggle("脏器", isOn: $organLayer) { applyLayerToggles() }
+                        drawerToggle("血管", isOn: $vesselLayer) { applyLayerToggles() }
+                        drawerToggle("神经", isOn: $nerveLayer) { applyLayerToggles() }
+                    }
                 }
             } else if activeTab == .acupoint {
                 HStack {
@@ -516,8 +525,8 @@ struct ContentView: View {
             skeleton: boneLayer,
             muscles: muscleLayer,
             organs: organLayer,
-            vessels: (mode == .holo || mode == .organ),
-            nerves: false
+            vessels: vesselLayer,
+            nerves: nerveLayer
         )
     }
 
