@@ -34,7 +34,7 @@ struct ContentView: View {
                         modeSelector
                         SceneHost(anatomy: anatomy) { id in
                             selectedID = id
-                            if mode != .meridian { switchMode(.meridian) }
+                            if mode != .hologram { switchMode(.hologram) }
                         }
                         .frame(height: 430)
                         .clipShape(RoundedRectangle(cornerRadius: 22))
@@ -44,14 +44,14 @@ struct ContentView: View {
                                 .padding(10).background(.black.opacity(0.5), in: Capsule()).padding(12)
                         }
                         .overlay(alignment: .bottomTrailing) {
-                            Text("示意模型 · 非临床解剖数据").font(.system(size: 10, weight: .medium))
+                            Text("真实解剖资产 · 教育可视化用途").font(.system(size: 10, weight: .medium))
                                 .padding(8).background(.black.opacity(0.55), in: Capsule()).padding(10)
                         }
                         Text(modelStatus).font(.system(size: 11, weight: .semibold)).foregroundColor(.cyan).frame(maxWidth: .infinity, alignment: .leading)
                         sexSelector
                         cameraPanel
                         layerPanel
-                        if mode == .meridian {
+                        if mode == .hologram {
                             pointPanel
                             referencePanel
                         } else {
@@ -70,7 +70,6 @@ struct ContentView: View {
         .onChange(of: vesselLayer) { _ in updateLayers() }
         .onChange(of: nerveLayer) { _ in updateLayers() }
         .onChange(of: selectedSex) { newSex in anatomy.setSex(newSex) }
-        .onChange(of: selectedID) { newID in anatomy.highlight(pointID: newID) }
         .onAppear {
             anatomy.onModelStatusChanged = { status in modelStatus = status }
             anatomy.setMode(mode)
@@ -298,7 +297,7 @@ struct ContentView: View {
     // MARK: - Common
 
     private var disclaimer: some View {
-        Text("重要说明：本应用是传统文化与三维交互学习工具，不是医疗器械或诊疗服务。穴位定位为文字学习参考，三维点位未经人体测量校准；疼痛部位与经络对应不等于现代医学诊断。请勿据此自行针刺、艾灸或延误就医。")
+        Text("解剖模型来源：BodyParts3D © DBCLS（CC BY 4.0）、Human Reference Atlas / HuBMAP（CC BY 4.0）、MakeHuman（CC0），由 open-anatomy-3d 整合修改（CC BY 4.0）。本应用用于教育与可视化，不用于诊断或治疗。穴位三维坐标将在完成标准资料与模型表面校准后才开放显示。")
             .font(.system(size: 11)).foregroundColor(.white.opacity(0.55)).padding(.horizontal, 3).padding(.bottom, 18)
     }
 
