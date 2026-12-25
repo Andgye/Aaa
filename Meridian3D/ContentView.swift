@@ -2,13 +2,16 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var anatomy = AnatomyScene()
-    @State private var mode: ViewMode = .meridian
+    @State private var mode: ViewMode = .hologram
     @State private var selectedID = "ST36"
-    @State private var bodyLayer = true
+    @State private var skinLayer = true
     @State private var boneLayer = false
+    @State private var muscleLayer = false
     @State private var organLayer = true
-    @State private var meridianLayer = true
-    @State private var pointLayer = true
+    @State private var vesselLayer = true
+    @State private var nerveLayer = false
+    @State private var selectedSex: AnatomySex = .male
+    @State private var modelStatus = "正在准备高清人体模型…"
     @State private var query = ""
 
     private var selectedPoint: Acupoint { Acupoint.catalog.first(where: { $0.id == selectedID }) ?? Acupoint.catalog[0] }
@@ -36,7 +39,7 @@ struct ContentView: View {
                         .frame(height: 430)
                         .clipShape(RoundedRectangle(cornerRadius: 22))
                         .overlay(alignment: .topLeading) {
-                            Text(mode == .meridian ? "MERIDIAN MODE • 拖动旋转 / 双指缩放" : "SKELETON MODE • 拖动旋转 / 双指缩放")
+                            Text(mode == .hologram ? "HOLOGRAM MODE • 全息数字人体" : "ANATOMY MODE • 真实解剖结构")
                                 .font(.system(size: 10, weight: .bold, design: .rounded)).tracking(1.0)
                                 .padding(10).background(.black.opacity(0.5), in: Capsule()).padding(12)
                         }
@@ -44,6 +47,8 @@ struct ContentView: View {
                             Text("示意模型 · 非临床解剖数据").font(.system(size: 10, weight: .medium))
                                 .padding(8).background(.black.opacity(0.55), in: Capsule()).padding(10)
                         }
+                        Text(modelStatus).font(.system(size: 11, weight: .semibold)).foregroundColor(.cyan).frame(maxWidth: .infinity, alignment: .leading)
+                        sexSelector
                         cameraPanel
                         layerPanel
                         if mode == .meridian {
@@ -58,16 +63,18 @@ struct ContentView: View {
             }.preferredColorScheme(.dark).navigationBarHidden(true)
         }
         .navigationViewStyle(.stack)
-        .onChange(of: bodyLayer) { _ in updateLayers() }
+        .onChange(of: skinLayer) { _ in updateLayers() }
         .onChange(of: boneLayer) { _ in updateLayers() }
+        .onChange(of: muscleLayer) { _ in updateLayers() }
         .onChange(of: organLayer) { _ in updateLayers() }
-        .onChange(of: meridianLayer) { _ in updateLayers() }
-        .onChange(of: pointLayer) { _ in updateLayers() }
+        .onChange(of: vesselLayer) { _ in updateLayers() }
+        .onChange(of: nerveLayer) { _ in updateLayers() }
+        .onChange(of: selectedSex) { newSex in anatomy.setSex(newSex) }
         .onChange(of: selectedID) { newID in anatomy.highlight(pointID: newID) }
         .onAppear {
+            anatomy.onModelStatusChanged = { status in modelStatus = status }
             anatomy.setMode(mode)
             updateLayers()
-            anatomy.highlight(pointID: selectedID)
         }
     }
 
@@ -87,11 +94,11 @@ struct ContentView: View {
 
     private var modeSelector: some View {
         HStack(spacing: 10) {
-            modeButton("经络穴位", subtitle: "MERIDIAN", icon: "bolt.circle", active: mode == .meridian, tint: .cyan) {
-                switchMode(.meridian)
+            modeButton("全息数字人", subtitle: "HOLOGRAM", icon: "sparkles", active: mode == .hologram, tint: .cyan) {
+                switchMode(.hologram)
             }
-            modeButton("人体骨骼", subtitle: "SKELETON", icon: "figure.stand", active: mode == .skeleton, tint: .yellow) {
-                switchMode(.skeleton)
+            modeButton("真实解剖", subtitle: "ANATOMY", icon: "figure.stand", active: mode == .anatomy, tint: .yellow) {
+                switchMode(.anatomy)
             }
         }
     }
@@ -121,14 +128,30 @@ struct ContentView: View {
 
     private func switchMode(_ newMode: ViewMode) {
         mode = newMode
-        let skeleton = (newMode == .skeleton)
-        bodyLayer = true
-        boneLayer = skeleton
-        organLayer = !skeleton
-        meridianLayer = !skeleton
-        pointLayer = !skeleton
+        let anatomyMode = (newMode == .anatomy)
+        skinLayer = !anatomyMode
+        boneLayer = anatomyMode
+        muscleLayer = anatomyMode
+        organLayer = true
+        vesselLayer = !anatomyMode
+        nerveLayer = false
         anatomy.setMode(newMode)
         updateLayers()
+    }
+
+    private var sexSelector: some View {
+        HStack(spacing: 8) {
+            Text("人体模型").font(.system(size: 12, weight: .bold)).foregroundColor(.white.opacity(0.65))
+            Spacer()
+            ForEach(AnatomySex.allCases, id: \.self) { sex in
+                Button { selectedSex = sex } label: {
+                    Text(sex.title).font(.system(size: 12, weight: .bold))
+                        .foregroundColor(selectedSex == sex ? .black : .white)
+                        .padding(.horizontal, 15).padding(.vertical, 8)
+                        .background(selectedSex == sex ? Color.cyan : Color.white.opacity(0.08), in: Capsule())
+                }.buttonStyle(.plain)
+            }
+        }.padding(12).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
     }
 
     // MARK: - Camera & Layers
@@ -162,13 +185,14 @@ struct ContentView: View {
         VStack(alignment: .leading, spacing: 12) {
             sectionTitle("人体图层", "LAYERS")
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
-                layerToggle("轮廓", icon: "person.fill", value: $bodyLayer, color: .cyan)
+                layerToggle("皮肤", icon: "person.fill", value: $skinLayer, color: .cyan)
                 layerToggle("骨骼", icon: "figure.stand", value: $boneLayer, color: .yellow)
-                layerToggle("脏器", icon: "heart.fill", value: $organLayer, color: .orange)
-                layerToggle("经络", icon: "waveform.path.ecg", value: $meridianLayer, color: .yellow)
-                layerToggle("穴位", icon: "circle.fill", value: $pointLayer, color: .yellow)
+                layerToggle("肌肉", icon: "figure.arms.open", value: $muscleLayer, color: .orange)
+                layerToggle("五脏六腑", icon: "heart.fill", value: $organLayer, color: .pink)
+                layerToggle("血管", icon: "point.3.connected.trianglepath.dotted", value: $vesselLayer, color: .red)
+                layerToggle("神经", icon: "brain.head.profile", value: $nerveLayer, color: .purple)
             }
-            Text("模型由程序化几何体构成，用于交互与空间关系演示；不代表经临床验证的解剖结构。")
+            Text("采用独立命名的高精度解剖网格；经络与穴位层将在完成标准坐标配准后叠加，避免错误定位。")
                 .font(.system(size: 11)).foregroundColor(.white.opacity(0.48))
         }.padding(15).background(Color.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 18))
     }
@@ -247,8 +271,8 @@ struct ContentView: View {
 
     private var skeletonPanel: some View {
         VStack(alignment: .leading, spacing: 12) {
-            sectionTitle("骨骼结构示意", "SKELETON")
-            Text("本模式在全息人体轮廓中叠加程序化骨骼，便于观察脊柱、胸廓、骨盆与四肢关节的相对位置。骨骼为几何示意，非医学影像或临床解剖模型。")
+            sectionTitle("真实解剖结构", "ANATOMY ATLAS")
+            Text("当前显示经授权的高精度人体解剖模型，可分别查看骨骼、肌肉、器官、血管与神经。点击图层开关即可独立显隐；模型用于教育与可视化，不用于诊断。")
                 .font(.system(size: 12)).foregroundColor(.white.opacity(0.72)).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 8) {
                 skeletonRow("颅骨与下颌", "person.crop.circle", "头颅与下颌骨示意")
@@ -294,11 +318,12 @@ struct ContentView: View {
 
     private func updateLayers() {
         anatomy.setLayers(
-            bodyVisible: bodyLayer,
-            bonesVisible: boneLayer,
-            organsVisible: organLayer,
-            meridiansVisible: meridianLayer,
-            pointsVisible: pointLayer
+            skin: skinLayer,
+            skeleton: boneLayer,
+            muscles: muscleLayer,
+            organs: organLayer,
+            vessels: vesselLayer,
+            nerves: nerveLayer
         )
     }
 }
