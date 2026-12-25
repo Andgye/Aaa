@@ -5,12 +5,16 @@ on:
   workflow_dispatch:
 concurrency:
   group: ios-cloud-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
@@ -47,6 +51,12 @@ jobs:
           test -f "$APP/$EXEC"
           xcrun lipo -archs "$APP/$EXEC" | grep -q 'arm64'
           file "$APP/$EXEC"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Meridian3D-unsigned-IPA-${{ matrix.runner }}
+          path: Meridian3D-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
       - name: Build simulator app
         run: |
           set -euo pipefail
@@ -70,13 +80,7 @@ jobs:
           xcrun simctl io "$SIMULATOR_ID" screenshot screenshots/Meridian3D-iPhone-smoke.png
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian3D-unsigned-IPA
-          path: Meridian3D-unsigned.ipa
-          if-no-files-found: error
-          retention-days: 30
-      - uses: actions/upload-artifact@v4
-        with:
-          name: Meridian3D-simulator-screenshot
+          name: Meridian3D-simulator-screenshot-${{ matrix.runner }}
           path: screenshots/Meridian3D-iPhone-smoke.png
           if-no-files-found: error
           retention-days: 30
