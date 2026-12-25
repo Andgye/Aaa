@@ -6,7 +6,7 @@ options:
 packages:
   GLTFKit2:
     url: https://github.com/warrenm/GLTFKit2
-    from: 0.5.15
+    from: 0.5.17
 targets:
   Meridian3D:
     type: application
