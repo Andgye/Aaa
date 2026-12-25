@@ -24,6 +24,7 @@ final class AnatomyScene {
     private var modelGroups: [String: SCNNode] = [:]
     private var originalMaterials: [ObjectIdentifier: [SCNMaterial]] = [:]
     private var currentSex: AnatomySex = .male
+    private var loadGeneration = 0
     private var currentMode: ViewMode = .hologram
 
     private var visibility: [String: Bool] = [
@@ -95,6 +96,8 @@ final class AnatomyScene {
 
     private func loadModel(_ sex: AnatomySex) {
         currentSex = sex
+        loadGeneration += 1
+        let generation = loadGeneration
         modelAsset = nil
         modelGroups.removeAll()
         originalMaterials.removeAll()
@@ -109,19 +112,20 @@ final class AnatomyScene {
 
         GLTFAsset.load(with: url, options: [:]) { [weak self] _, status, asset, error, _ in
             guard let self else { return }
-            guard status == .complete, let asset else {
-                let message = error?.localizedDescription ?? "GLB 解码未完成"
-                DispatchQueue.main.async { self.notify("模型加载失败：\(message)") }
-                return
-            }
-
-            let source = GLTFSCNSceneSource(asset: asset)
-            guard let importedScene = source.defaultScene else {
-                DispatchQueue.main.async { self.notify("模型场景为空，无法显示") }
-                return
-            }
-
             DispatchQueue.main.async {
+                guard self.loadGeneration == generation, self.currentSex == sex else { return }
+                guard status == .complete, let asset else {
+                    let message = error?.localizedDescription ?? "GLB 解码未完成"
+                    self.notify("模型加载失败：\(message)")
+                    return
+                }
+
+                let source = GLTFSCNSceneSource(asset: asset)
+                guard let importedScene = source.defaultScene else {
+                    self.notify("模型场景为空，无法显示")
+                    return
+                }
+
                 self.modelAsset = asset
                 let importedRoot = importedScene.rootNode.clone()
                 self.modelRoot.addChildNode(importedRoot)
@@ -130,7 +134,7 @@ final class AnatomyScene {
                 self.applyMaterials()
                 self.applyVisibility()
                 self.showFront()
-                self.notify("高清\(sex.title)人体模型已载入 · 147项解剖结构")
+                self.notify("高清\(sex.title)人体模型已载入 · 六类独立解剖图层")
             }
         }
     }
