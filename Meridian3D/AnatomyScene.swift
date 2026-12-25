@@ -57,7 +57,8 @@ final class AnatomyScene {
             visibility["vessels"] = true
             visibility["nerves"] = false
         } else {
-            visibility["skin"] = false
+            // Keep the outer body visible as a translucent anatomical reference.
+            visibility["skin"] = true
             visibility["skeleton"] = true
             visibility["muscles"] = true
             visibility["organs"] = true
@@ -152,20 +153,39 @@ final class AnatomyScene {
     }
 
     private func applyMaterials() {
-        guard let skin = modelGroups["skin"] else { return }
-        skin.enumerateChildNodes { node, _ in
-            guard let geometry = node.geometry else { return }
-            let originals = self.originalMaterials[ObjectIdentifier(node)] ?? geometry.materials
-            geometry.materials = originals.map { original in
-                let material = original.copy() as! SCNMaterial
-                if self.currentMode == .hologram {
-                    material.transparency = 0.19
-                    material.emission.contents = UIColor(red: 0.05, green: 0.58, blue: 1.0, alpha: 1)
-                    material.blendMode = .add
-                    material.writesToDepthBuffer = false
-                    material.isDoubleSided = true
+        let palette: [String: UIColor] = [
+            "skin": UIColor(red: 0.10, green: 0.72, blue: 1.00, alpha: 1),
+            "skeleton": UIColor(red: 0.88, green: 0.84, blue: 0.67, alpha: 1),
+            "muscles": UIColor(red: 1.00, green: 0.30, blue: 0.23, alpha: 1),
+            "organs": UIColor(red: 1.00, green: 0.42, blue: 0.62, alpha: 1),
+            "vessels": UIColor(red: 1.00, green: 0.18, blue: 0.28, alpha: 1),
+            "nerves": UIColor(red: 0.76, green: 0.48, blue: 1.00, alpha: 1)
+        ]
+
+        for (groupName, groupNode) in modelGroups {
+            groupNode.enumerateChildNodes { node, _ in
+                guard let geometry = node.geometry else { return }
+                let originals = self.originalMaterials[ObjectIdentifier(node)] ?? geometry.materials
+                geometry.materials = originals.map { original in
+                    let material = original.copy() as! SCNMaterial
+                    if self.currentMode == .hologram {
+                        let tint = palette[groupName] ?? palette["skin"]!
+                        material.diffuse.contents = tint.withAlphaComponent(0.42)
+                        material.emission.contents = tint
+                        material.emission.intensity = 0.85
+                        material.transparency = groupName == "skin" ? 0.20 : 0.88
+                        material.blendMode = .add
+                        material.writesToDepthBuffer = false
+                        material.isDoubleSided = true
+                    } else if groupName == "skin" {
+                        // A translucent outer shell keeps internal structures visible.
+                        material.transparency = 0.16
+                        material.blendMode = .alpha
+                        material.writesToDepthBuffer = false
+                        material.isDoubleSided = true
+                    }
+                    return material
                 }
-                return material
             }
         }
     }
