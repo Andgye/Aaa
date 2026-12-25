@@ -52,7 +52,7 @@ struct ContentView: View {
                             pointPanel
                             referencePanel
                         } else {
-                            skeletonPanel
+                            anatomyInfoPanel
                         }
                         disclaimer
                     }.padding(16)
