@@ -114,7 +114,7 @@ struct ContentView: View {
                 Color(red: 0.02, green: 0.09, blue: 0.24),
                 Color(red: 0.01, green: 0.035, blue: 0.10)
             ], startPoint: .top, endPoint: .bottom)
-            RadialGradient(colors: [Color.cyan.opacity(0.16), Color.clear], center: .init(x: 0.5, y: 0.72), radius: 0.55)
+            RadialGradient(colors: [Color.cyan.opacity(0.16), Color.clear], center: .init(x: 0.5, y: 0.72), startRadius: 0, endRadius: 260)
             Ellipse()
                 .fill(Color.blue.opacity(0.10))
                 .blur(radius: 40)

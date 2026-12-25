@@ -53,7 +53,7 @@ final class AnatomyScene {
     var onModelStatusChanged: ((String) -> Void)?
 
     init() {
-        scene.background = nil
+        scene.background.contents = UIColor.clear
         humanRoot.addChildNode(modelRoot)
         humanRoot.addChildNode(meridians)
         humanRoot.addChildNode(points)
