@@ -354,7 +354,7 @@ struct ContentView: View {
                 Spacer()
             }
             Text(selectedPoint.meridian).font(.system(size: 11, weight: .semibold)).foregroundColor(.cyan)
-            Text(selectedPoint.traditionalUse).font(.system(size: 11)).foregroundColor(.white.opacity(0.78)).lineLimit(2)
+            Text(selectedPoint.traditionalUse).font(.system(size: 10)).foregroundColor(.white.opacity(0.72)).lineLimit(1)
             Button { showDetail = true } label: {
                 HStack(spacing: 4) {
                     Text("查看详情").font(.system(size: 11, weight: .bold))
@@ -362,8 +362,8 @@ struct ContentView: View {
                 }.foregroundColor(.cyan)
             }.buttonStyle(.plain)
         }
-        .padding(12)
-        .frame(width: 220, alignment: .leading)
+        .padding(9)
+        .frame(width: 198, alignment: .leading)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(Color.cyan.opacity(0.25), lineWidth: 1))
     }
