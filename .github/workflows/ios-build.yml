@@ -22,25 +22,25 @@ jobs:
         run: |
           xcodebuild -version
           swift --version
-      - name: Download licensed high-resolution anatomy models
+      - name: Prepare licensed high-resolution anatomy models
         run: |
           set -euo pipefail
-          mkdir -p Meridian3D/Resources/Models
+          mkdir -p tmp-models Meridian3D/Resources/Models
           curl --fail --location --retry 3 --retry-delay 2 \
             https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-male.glb \
-            --output Meridian3D/Resources/Models/anatomy-male.glb
+            --output tmp-models/anatomy-male.glb
           curl --fail --location --retry 3 --retry-delay 2 \
             https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-female.glb \
-            --output Meridian3D/Resources/Models/anatomy-female.glb
-          test -s Meridian3D/Resources/Models/anatomy-male.glb
-          test -s Meridian3D/Resources/Models/anatomy-female.glb
-          file Meridian3D/Resources/Models/*.glb
+            --output tmp-models/anatomy-female.glb
+          npm install --prefix scripts --no-audit --no-fund
+          node scripts/convert_anatomy.mjs tmp-models/anatomy-male.glb Meridian3D/Resources/Models/anatomy-male.anatomy
+          node scripts/convert_anatomy.mjs tmp-models/anatomy-female.glb Meridian3D/Resources/Models/anatomy-female.anatomy
+          test -s Meridian3D/Resources/Models/anatomy-male.anatomy
+          test -s Meridian3D/Resources/Models/anatomy-female.anatomy
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
-      - name: Resolve Swift packages
-        run: xcodebuild -resolvePackageDependencies -project Meridian3D.xcodeproj -scheme Meridian3D
       - name: Validate generated project
         run: test -d Meridian3D.xcodeproj
       - name: Build unsigned iOS app
@@ -74,8 +74,8 @@ jobs:
           xcrun lipo -archs "$APP/$EXEC" | grep -q 'arm64'
           MODEL_DIR="$APP/Models"
           test -d "$MODEL_DIR" || MODEL_DIR="$APP"
-          test -s "$MODEL_DIR/anatomy-male.glb"
-          test -s "$MODEL_DIR/anatomy-female.glb"
+          test -s "$MODEL_DIR/anatomy-male.anatomy"
+          test -s "$MODEL_DIR/anatomy-female.anatomy"
           file "$APP/$EXEC"
       - uses: actions/upload-artifact@v4
         with:

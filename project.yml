@@ -3,10 +3,6 @@ options:
   bundleIdPrefix: com.andgye
   deploymentTarget:
     iOS: "16.0"
-packages:
-  GLTFKit2:
-    url: https://github.com/warrenm/GLTFKit2
-    from: 0.5.17
 targets:
   Meridian3D:
     type: application
@@ -16,9 +12,6 @@ targets:
       - path: Meridian3D
     resources:
       - path: Meridian3D/Resources/Models
-    dependencies:
-      - package: GLTFKit2
-        product: GLTFKit2
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.andgye.meridian3d

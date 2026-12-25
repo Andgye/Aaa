@@ -1,0 +1,15 @@
+{
+  "name": "meridian3d-anatomy-converter",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Decode licensed open-anatomy-3d GLB (meshopt + quantization) into a compact SceneKit-ready binary format",
+  "type": "module",
+  "scripts": {
+    "convert": "node convert_anatomy.mjs"
+  },
+  "dependencies": {
+    "@gltf-transform/core": "4.5.1",
+    "@gltf-transform/extensions": "4.5.1",
+    "meshoptimizer": "1.3.0"
+  }
+}

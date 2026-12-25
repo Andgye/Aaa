@@ -1,4 +1,3 @@
-import GLTFKit2
 import SceneKit
 import UIKit
 
@@ -37,7 +36,7 @@ final class AnatomyScene {
     private var meridianNodes: [String: SCNNode] = [:]
     private var pointNodes: [String: SCNNode] = [:]
     private weak var cameraNode: SCNNode?
-    private var modelAsset: GLTFAsset?
+    private var modelLoaded = false
     private var modelGroups: [String: SCNNode] = [:]
     private var originalMaterials: [ObjectIdentifier: [SCNMaterial]] = [:]
     private var currentSex: AnatomySex = .male
@@ -67,7 +66,7 @@ final class AnatomyScene {
         loadModel(.male)
     }
 
-    var isModelReady: Bool { modelAsset != nil }
+    var isModelReady: Bool { modelLoaded }
 
     // MARK: - Mode & Layers
 
@@ -192,52 +191,43 @@ final class AnatomyScene {
         currentSex = sex
         loadGeneration += 1
         let generation = loadGeneration
-        modelAsset = nil
+        modelLoaded = false
         modelGroups.removeAll()
         originalMaterials.removeAll()
         modelRoot.childNodes.forEach { $0.removeFromParentNode() }
         notify("正在加载高清\(sex.title)解剖模型…")
 
-        guard let url = Bundle.main.url(forResource: sex.resourceName, withExtension: "glb", subdirectory: "Models")
-                ?? Bundle.main.url(forResource: sex.resourceName, withExtension: "glb") else {
+        guard let url = Bundle.main.url(forResource: sex.resourceName, withExtension: "anatomy", subdirectory: "Models")
+                ?? Bundle.main.url(forResource: sex.resourceName, withExtension: "anatomy") else {
             notify("模型资源缺失：请检查应用内 Models 资源包")
             return
         }
 
-        GLTFAsset.load(with: url, options: [:]) { [weak self] _, status, asset, error, _ in
-            guard let self else { return }
-            DispatchQueue.main.async {
-                guard self.loadGeneration == generation, self.currentSex == sex else { return }
-                guard status == .complete, let asset else {
-                    let message = error?.localizedDescription ?? "GLB 解码未完成"
-                    self.notify("模型加载失败：\(message)")
-                    return
-                }
-
-                let source = GLTFSCNSceneSource(asset: asset)
-                guard let importedScene = source.defaultScene else {
-                    self.notify("模型场景为空，无法显示")
-                    return
-                }
-
-                self.modelAsset = asset
-                let importedRoot = importedScene.rootNode.clone()
-                self.modelRoot.addChildNode(importedRoot)
-                self.indexModelGroups(in: importedRoot)
-                self.prepareMaterials(in: importedRoot)
-                self.applyMaterials()
-                self.applyVisibility()
-                self.showFront()
-                self.notify("高清\(sex.title)人体模型已载入 · 六类独立解剖图层")
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            let result: Result<[String: SCNNode], Error>
+            do {
+                result = .success(try AnatomyModelLoader.load(url: url))
+            } catch {
+                result = .failure(error)
             }
-        }
-    }
-
-    private func indexModelGroups(in root: SCNNode) {
-        let keys = ["skin", "skeleton", "muscles", "organs", "vessels", "nerves"]
-        root.enumerateChildNodes { node, _ in
-            guard let name = node.name?.lowercased() else { return }
-            if keys.contains(name) { self.modelGroups[name] = node }
+            DispatchQueue.main.async {
+                guard let self, self.loadGeneration == generation, self.currentSex == sex else { return }
+                switch result {
+                case .failure(let error):
+                    self.notify("模型加载失败：\(error.localizedDescription)")
+                case .success(let loaded):
+                    self.modelLoaded = true
+                    for (name, node) in loaded {
+                        self.modelRoot.addChildNode(node)
+                        self.modelGroups[name] = node
+                    }
+                    self.prepareMaterials(in: self.modelRoot)
+                    self.applyMaterials()
+                    self.applyVisibility()
+                    self.showFront()
+                    self.notify("高清\(sex.title)人体模型已载入 · 六类独立解剖图层")
+                }
+            }
         }
     }
 
