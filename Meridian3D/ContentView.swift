@@ -128,7 +128,7 @@ struct ContentView: View {
     private func switchMode(_ newMode: ViewMode) {
         mode = newMode
         let anatomyMode = (newMode == .anatomy)
-        skinLayer = !anatomyMode
+        skinLayer = true
         boneLayer = anatomyMode
         muscleLayer = anatomyMode
         organLayer = true
