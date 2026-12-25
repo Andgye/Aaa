@@ -264,13 +264,28 @@ final class AnatomyScene {
                         let material = original.copy() as! SCNMaterial
                         if self.currentMode == .holo {
                             let tint = palette[groupName] ?? palette["skin"]!
-                            material.diffuse.contents = tint.withAlphaComponent(0.42)
-                            material.emission.contents = tint
-                            material.emission.intensity = 0.85
-                            material.transparency = groupName == "skin" ? 0.18 : 0.88
-                            material.blendMode = .add
+                            // Hologram layers use restrained, non-additive emission.
+                            // Additive blending made overlapping anatomy wash out to white.
+                            material.lightingModel = .constant
+                            material.diffuse.contents = tint.withAlphaComponent(0.30)
+                            material.emission.contents = tint.withAlphaComponent(0.42)
+                            material.emission.intensity = 0.16
+                            let opacity: CGFloat
+                            switch groupName {
+                            case "skin": opacity = 0.13
+                            case "organs": opacity = 0.48
+                            case "vessels": opacity = 0.24
+                            case "nerves": opacity = 0.30
+                            case "skeleton": opacity = 0.78
+                            case "muscles": opacity = 0.52
+                            default: opacity = 0.35
+                            }
+                            material.transparency = opacity
+                            material.blendMode = .alpha
                             material.writesToDepthBuffer = false
                             material.isDoubleSided = true
+                            material.specular.contents = UIColor.clear
+                            material.roughness.contents = 0.92
                         } else if groupName == "skin" {
                             material.transparency = 0.16
                             material.blendMode = .alpha
@@ -380,10 +395,10 @@ final class AnatomyScene {
 
     private func addLighting() {
         let camera = SCNCamera()
-        camera.fieldOfView = 39
+        camera.fieldOfView = 45
         camera.wantsHDR = true
-        camera.bloomIntensity = 0.35
-        camera.bloomThreshold = 0.78
+        camera.bloomIntensity = 0.18
+        camera.bloomThreshold = 1.15
         camera.bloomBlurRadius = 8
 
         let cameraNode = SCNNode()
@@ -396,7 +411,7 @@ final class AnatomyScene {
         let key = SCNNode()
         key.light = SCNLight()
         key.light?.type = .omni
-        key.light?.intensity = 1050
+        key.light?.intensity = 520
         key.position = SCNVector3(2.2, 2.8, 3.2)
         scene.rootNode.addChildNode(key)
 
@@ -404,14 +419,14 @@ final class AnatomyScene {
         rim.light = SCNLight()
         rim.light?.type = .omni
         rim.light?.color = UIColor(red: 0.08, green: 0.55, blue: 1, alpha: 1)
-        rim.light?.intensity = 720
+        rim.light?.intensity = 300
         rim.position = SCNVector3(-2.4, 1.6, -2.6)
         scene.rootNode.addChildNode(rim)
 
         let fill = SCNNode()
         fill.light = SCNLight()
         fill.light?.type = .ambient
-        fill.light?.intensity = 430
+        fill.light?.intensity = 160
         scene.rootNode.addChildNode(fill)
     }
 }
