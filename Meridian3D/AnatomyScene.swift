@@ -8,6 +8,7 @@ final class AnatomyScene {
     private let organs = SCNNode()
     private let meridians = SCNNode()
     private let points = SCNNode()
+    private weak var cameraNode: SCNNode?
 
     init() {
         scene.background.contents = UIColor(red:0.015,green:0.035,blue:0.075,alpha:1)
@@ -29,6 +30,20 @@ final class AnatomyScene {
         organs.isHidden = !organsVisible
         meridians.isHidden = !meridiansVisible
         points.isHidden = !meridiansVisible
+    }
+
+    func showFront() { moveCamera(to: SCNVector3(0, 0.28, 5.4)) }
+    func showBack() { moveCamera(to: SCNVector3(0, 0.28, -5.4)) }
+    func showLeft() { moveCamera(to: SCNVector3(-5.4, 0.28, 0)) }
+    func showRight() { moveCamera(to: SCNVector3(5.4, 0.28, 0)) }
+
+    private func moveCamera(to position: SCNVector3) {
+        guard let cameraNode = cameraNode else { return }
+        let move = SCNAction.move(to: position, duration: 0.35)
+        move.timingMode = .easeInEaseOut
+        cameraNode.runAction(move)
+        cameraNode.runAction(SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0))
+        cameraNode.look(at: SCNVector3(0, 0.22, 0))
     }
 
     private func material(_ color: UIColor, alpha: CGFloat = 1, emission: UIColor = .black, roughness: CGFloat = 0.5) -> SCNMaterial {
@@ -119,7 +134,7 @@ final class AnatomyScene {
             }
         }
         for point in Acupoint.catalog {
-            let n = SCNNode(geometry: SCNSphere(radius:0.035))
+            let n = SCNNode(geometry:SCNSphere(radius:0.035))
             n.name = point.id
             n.position = point.position
             n.geometry?.materials = [material(.systemYellow,emission:.systemYellow)]
@@ -136,6 +151,8 @@ final class AnatomyScene {
         let node = SCNNode()
         node.camera = camera
         node.position = SCNVector3(0,0.28,5.4)
+        node.look(at: SCNVector3(0,0.22,0))
+        cameraNode = node
         scene.rootNode.addChildNode(node)
         let key = SCNNode()
         key.light = SCNLight()
