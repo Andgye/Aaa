@@ -10,7 +10,11 @@ permissions:
   contents: read
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-26, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
@@ -37,6 +41,6 @@ jobs:
           unzip -l Meridian3D-unsigned.ipa
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian3D-unsigned-IPA
+          name: Meridian3D-unsigned-IPA-${{ matrix.runner }}
           path: Meridian3D-unsigned.ipa
           if-no-files-found: error
