@@ -30,7 +30,14 @@ jobs:
         run: test -d Meridian3D.xcodeproj
       - name: Build unsigned iOS app
         run: |
-          xcodebuild -project Meridian3D.xcodeproj -scheme Meridian3D -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build
+          set -o pipefail
+          xcodebuild -project Meridian3D.xcodeproj -scheme Meridian3D -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
+      - name: Report Swift errors
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            grep -E 'error:' build.log | head -20 | while IFS= read -r line; do echo "::error::$line"; done || true
+          fi
       - name: Package unsigned IPA
         run: |
           APP_PATH="build/Build/Products/Release-iphoneos/Meridian3D.app"

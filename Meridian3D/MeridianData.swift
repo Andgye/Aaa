@@ -4,6 +4,7 @@ import UIKit
 
 /// 经络分组示意数据：路径为程序化几何示意，非临床经络循行定位。
 struct MeridianGroup: Identifiable {
+    var id: String { code }
     let code: String
     let name: String
     let shortName: String
