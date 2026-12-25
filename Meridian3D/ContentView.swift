@@ -31,6 +31,8 @@ struct ContentView: View {
     @State private var activeTab: HomeTab = .home
     @State private var showDetail = false
     @State private var query = ""
+    @State private var selectedSex: AnatomySex = .male
+    @State private var modelStatus = "正在准备高清人体模型…"
 
     private var selectedPoint: Acupoint {
         Acupoint.catalog.first(where: { $0.id == selectedID }) ?? Acupoint.catalog[0]
@@ -96,7 +98,9 @@ struct ContentView: View {
         .preferredColorScheme(.dark)
         .sheet(isPresented: $showDetail) { detailSheet }
         .onAppear {
+            anatomy.onModelStatusChanged = { modelStatus = $0 }
             switchMode(.holo)
+            anatomy.setSex(selectedSex)
             anatomy.resetCamera()
         }
     }
@@ -123,17 +127,31 @@ struct ContentView: View {
     // MARK: - Top Bar
 
     private func topBar(wide: Bool) -> some View {
-        HStack {
+        HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 2) {
                 Text("MERIDIAN 3D").font(.system(size: wide ? 12 : 10, weight: .black, design: .rounded)).tracking(3).foregroundColor(.cyan)
                 Text(wide ? "经络 · 数字人体" : "经络数字人体").font(.system(size: wide ? 22 : 18, weight: .bold, design: .rounded))
+                Text(modelStatus).font(.system(size: 9)).foregroundColor(.cyan.opacity(0.75)).lineLimit(1)
             }
             Spacer()
-            Button { immersive = true } label: {
-                Image(systemName: "viewfinder").font(.system(size: 16, weight: .semibold))
-                    .foregroundColor(.cyan).padding(10)
-                    .background(Color.white.opacity(0.08), in: Circle())
-            }.buttonStyle(.plain)
+            HStack(spacing: 6) {
+                ForEach(AnatomySex.allCases, id: \.self) { sex in
+                    Button {
+                        selectedSex = sex
+                        anatomy.setSex(sex)
+                    } label: {
+                        Text(sex.title).font(.system(size: 11, weight: .semibold))
+                            .foregroundColor(selectedSex == sex ? .black : .white.opacity(0.75))
+                            .padding(.horizontal, 9).padding(.vertical, 6)
+                            .background(selectedSex == sex ? Color.cyan : Color.white.opacity(0.10), in: Capsule())
+                    }.buttonStyle(.plain)
+                }
+                Button { immersive = true } label: {
+                    Image(systemName: "viewfinder").font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.cyan).frame(width: 30, height: 30)
+                        .background(Color.white.opacity(0.08), in: Circle())
+                }.buttonStyle(.plain)
+            }
         }
         .foregroundColor(.white)
         .padding(.horizontal, wide ? 18 : 14)
@@ -192,13 +210,13 @@ struct ContentView: View {
         muscleLayer = (newMode == .muscle)
         organLayer = (newMode == .holo || newMode == .organ)
         anatomy.setMode(newMode)
-        anatomy.setLayerVisibility(
-            bodyVisible: bodyLayer,
-            bonesVisible: boneLayer,
-            musclesVisible: muscleLayer,
-            organsVisible: organLayer,
-            meridiansVisible: (newMode == .holo),
-            pointsVisible: (newMode == .holo)
+        anatomy.setLayers(
+            skin: bodyLayer,
+            skeleton: boneLayer,
+            muscles: muscleLayer,
+            organs: organLayer,
+            vessels: (newMode == .holo || newMode == .organ),
+            nerves: false
         )
         anatomy.setVisibleMeridians(visibleMeridians)
         anatomy.highlight(pointID: selectedID)
@@ -383,9 +401,9 @@ struct ContentView: View {
                     }
                 }
                 HStack(spacing: 12) {
-                    drawerToggle("轮廓", isOn: $bodyLayer) { anatomy.setLayerVisibility(bodyVisible: bodyLayer, bonesVisible: boneLayer, musclesVisible: muscleLayer, organsVisible: organLayer, meridiansVisible: true, pointsVisible: true) }
-                    drawerToggle("骨骼", isOn: $boneLayer) { anatomy.setLayerVisibility(bodyVisible: bodyLayer, bonesVisible: boneLayer, musclesVisible: muscleLayer, organsVisible: organLayer, meridiansVisible: true, pointsVisible: true) }
-                    drawerToggle("脏器", isOn: $organLayer) { anatomy.setLayerVisibility(bodyVisible: bodyLayer, bonesVisible: boneLayer, musclesVisible: muscleLayer, organsVisible: organLayer, meridiansVisible: true, pointsVisible: true) }
+                    drawerToggle("轮廓", isOn: $bodyLayer) { applyLayerToggles() }
+                    drawerToggle("骨骼", isOn: $boneLayer) { applyLayerToggles() }
+                    drawerToggle("脏器", isOn: $organLayer) { applyLayerToggles() }
                 }
             } else if activeTab == .acupoint {
                 HStack {
@@ -413,7 +431,7 @@ struct ContentView: View {
                     }
                 }
             } else {
-                Text("经络 · 数字人体 \(Acupoint.datasetVersion)　\(Acupoint.catalog.count) 个常用穴。三维模型与穴位坐标均为程序化示意，未经临床校准，不得用于诊断、针刺或艾灸。")
+                Text("经络 · 数字人体 \(Acupoint.datasetVersion)　\(Acupoint.catalog.count) 个常用穴。人体解剖网格来自 open-anatomy-3d 授权 GLB 资源（六类独立图层）；经络路径与穴位三维点位为程序化示意，未经临床校准，不得用于诊断、针刺或艾灸。")
                     .font(.system(size: 11)).foregroundColor(.white.opacity(0.72))
             }
         }
@@ -491,6 +509,17 @@ struct ContentView: View {
     }
 
     // MARK: - Actions
+
+    private func applyLayerToggles() {
+        anatomy.setLayers(
+            skin: bodyLayer,
+            skeleton: boneLayer,
+            muscles: muscleLayer,
+            organs: organLayer,
+            vessels: (mode == .holo || mode == .organ),
+            nerves: false
+        )
+    }
 
     private func toggleRotate() {
         autoRotating = anatomy.toggleAutoRotate()

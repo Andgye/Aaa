@@ -1,7 +1,7 @@
 name: iOS Cloud Build
 on:
   push:
-    branches: [ main ]
+    branches: [ main, feature/real-anatomy-model ]
   workflow_dispatch:
 concurrency:
   group: ios-cloud-build-${{ github.ref }}
@@ -13,26 +13,41 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        runner: [macos-15, macos-15-intel]
+        runner: [ macos-15, macos-15-intel ]
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 55
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - name: Show toolchain
         run: |
           xcodebuild -version
           swift --version
+      - name: Download licensed high-resolution anatomy models
+        run: |
+          set -euo pipefail
+          mkdir -p Meridian3D/Resources/Models
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-male.glb \
+            --output Meridian3D/Resources/Models/anatomy-male.glb
+          curl --fail --location --retry 3 --retry-delay 2 \
+            https://cdn.jsdelivr.net/npm/open-anatomy-3d@0.1.0/models/anatomy-female.glb \
+            --output Meridian3D/Resources/Models/anatomy-female.glb
+          test -s Meridian3D/Resources/Models/anatomy-male.glb
+          test -s Meridian3D/Resources/Models/anatomy-female.glb
+          file Meridian3D/Resources/Models/*.glb
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Generate Xcode project
         run: xcodegen generate
+      - name: Resolve Swift packages
+        run: xcodebuild -resolvePackageDependencies -project Meridian3D.xcodeproj -scheme Meridian3D
       - name: Validate generated project
         run: test -d Meridian3D.xcodeproj
       - name: Build unsigned iOS app
         run: |
           set -o pipefail
           xcodebuild -project Meridian3D.xcodeproj -scheme Meridian3D -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log
-      - name: Report Swift errors
+      - name: Surface Swift build errors
         if: failure()
         run: |
           if [ -f build.log ]; then
@@ -57,6 +72,10 @@ jobs:
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
           test -f "$APP/$EXEC"
           xcrun lipo -archs "$APP/$EXEC" | grep -q 'arm64'
+          MODEL_DIR="$APP/Models"
+          test -d "$MODEL_DIR" || MODEL_DIR="$APP"
+          test -s "$MODEL_DIR/anatomy-male.glb"
+          test -s "$MODEL_DIR/anatomy-female.glb"
           file "$APP/$EXEC"
       - uses: actions/upload-artifact@v4
         with:
@@ -64,14 +83,14 @@ jobs:
           path: Meridian3D-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
-      - name: Publish IPA to public release
-        if: matrix.runner == 'macos-15'
+      - name: Publish unsigned IPA to public release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release view v0.3-demo >/dev/null 2>&1 || gh release create v0.3-demo --title "Meridian3D v0.3 (immersive)" --notes "Unsigned IPA for TrollStore. Educational prototype only."
-          gh release upload v0.3-demo Meridian3D-unsigned.ipa --clobber
+          TAG="v0.4-anatomy"
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Meridian3D v0.4 (Real Anatomy + Immersive UI)" --notes "Unsigned IPA for TrollStore. Real anatomy GLB with six layers plus immersive four-mode UI. Educational prototype only; not clinically validated."
+          gh release upload "$TAG" Meridian3D-unsigned.ipa --clobber --name "Meridian3D-v0.4-anatomy-${{ matrix.runner }}.ipa"
       - name: Build simulator app
         run: |
           set -euo pipefail
@@ -90,7 +109,7 @@ jobs:
           test -d "$APP_PATH"
           xcrun simctl install "$SIMULATOR_ID" "$APP_PATH"
           xcrun simctl launch "$SIMULATOR_ID" com.andgye.meridian3d
-          sleep 12
+          sleep 22
           mkdir -p screenshots
           xcrun simctl io "$SIMULATOR_ID" screenshot screenshots/Meridian3D-iPhone-smoke.png
       - uses: actions/upload-artifact@v4
@@ -99,8 +118,9 @@ jobs:
           path: screenshots/Meridian3D-iPhone-smoke.png
           if-no-files-found: error
           retention-days: 30
-      - name: Publish simulator screenshot to public release
-        if: matrix.runner == 'macos-15'
+      - name: Publish simulator screenshot to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: gh release upload v0.3-demo screenshots/Meridian3D-iPhone-smoke.png --clobber
+        run: |
+          set -euo pipefail
+          gh release upload "v0.4-anatomy" screenshots/Meridian3D-iPhone-smoke.png --clobber --name "Meridian3D-v0.4-simulator-${{ matrix.runner }}.png"
