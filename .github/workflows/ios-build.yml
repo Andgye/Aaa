@@ -9,17 +9,7 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  actions-preflight:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Verify GitHub Actions runner
-        run: |
-          echo "GitHub Actions runner started successfully"
-          uname -a
-          date -u
   build:
-    needs: actions-preflight
     runs-on: macos-15
     timeout-minutes: 35
     steps:
