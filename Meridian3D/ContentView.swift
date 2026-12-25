@@ -30,6 +30,8 @@ struct ContentView: View {
     @State private var nerveLayer = false
     @State private var autoRotating = false
     @State private var immersive = false
+    @State private var showLeftPanel = true
+    @State private var showRightPanel = true
     @State private var activeTab: HomeTab = .home
     @State private var showDetail = false
     @State private var query = ""
@@ -70,9 +72,9 @@ struct ContentView: View {
                         topBar(wide: wide)
                         if wide {
                             HStack(alignment: .top, spacing: 12) {
-                                wideLeftMenu
+                                if showLeftPanel { wideLeftMenu }
                                 Spacer(minLength: 0)
-                                wideRightPanel
+                                if showRightPanel { wideRightPanel }
                             }
                             .padding(.horizontal, 18)
                             Spacer()
@@ -146,6 +148,18 @@ struct ContentView: View {
                             .foregroundColor(selectedSex == sex ? .black : .white.opacity(0.75))
                             .padding(.horizontal, 9).padding(.vertical, 6)
                             .background(selectedSex == sex ? Color.cyan : Color.white.opacity(0.10), in: Capsule())
+                    }.buttonStyle(.plain)
+                }
+                if wide {
+                    Button { showLeftPanel.toggle() } label: {
+                        Image(systemName: "sidebar.left").font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(showLeftPanel ? .cyan : .white.opacity(0.55)).frame(width: 30, height: 30)
+                            .background(Color.white.opacity(0.08), in: Circle())
+                    }.buttonStyle(.plain)
+                    Button { showRightPanel.toggle() } label: {
+                        Image(systemName: "sidebar.right").font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(showRightPanel ? .cyan : .white.opacity(0.55)).frame(width: 30, height: 30)
+                            .background(Color.white.opacity(0.08), in: Circle())
                     }.buttonStyle(.plain)
                 }
                 Button { immersive = true } label: {
@@ -312,6 +326,9 @@ struct ContentView: View {
                                         Circle().fill(Color(group.color)).frame(width: 8, height: 8)
                                         Text(group.name).font(.system(size: 11)).foregroundColor(.white.opacity(0.88))
                                         Spacer()
+                                        if group.paths.isEmpty {
+                                            Text("待校准").font(.system(size: 9, weight: .medium)).foregroundColor(.orange.opacity(0.9))
+                                        }
                                     }
                                 }.buttonStyle(.plain)
                             }
@@ -395,7 +412,7 @@ struct ContentView: View {
                             } label: {
                                 HStack(spacing: 6) {
                                     Circle().fill(Color(group.color)).frame(width: 8, height: 8)
-                                    Text(group.shortName).font(.system(size: 11, weight: .semibold))
+                                    Text(group.shortName + (group.paths.isEmpty ? " ·" : "")).font(.system(size: 11, weight: .semibold))
                                 }
                                 .foregroundColor(on ? .white : .white.opacity(0.45))
                                 .padding(.horizontal, 10).padding(.vertical, 7)
