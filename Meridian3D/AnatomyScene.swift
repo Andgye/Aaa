@@ -39,11 +39,11 @@ final class AnatomyScene {
 
     private func moveCamera(to position: SCNVector3) {
         guard let cameraNode = cameraNode else { return }
-        let move = SCNAction.move(to: position, duration: 0.35)
-        move.timingMode = .easeInEaseOut
-        cameraNode.runAction(move)
-        cameraNode.runAction(SCNAction.rotateTo(x: 0, y: 0, z: 0, duration: 0))
+        SCNTransaction.begin()
+        SCNTransaction.animationDuration = 0.35
+        cameraNode.position = position
         cameraNode.look(at: SCNVector3(0, 0.22, 0))
+        SCNTransaction.commit()
     }
 
     private func material(_ color: UIColor, alpha: CGFloat = 1, emission: UIColor = .black, roughness: CGFloat = 0.5) -> SCNMaterial {
