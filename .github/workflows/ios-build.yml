@@ -10,12 +10,8 @@ permissions:
   contents: read
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-26, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
-    timeout-minutes: 35
+    runs-on: macos-15
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - name: Show toolchain
@@ -38,9 +34,23 @@ jobs:
           mkdir -p Payload
           cp -R "$APP_PATH" Payload/
           /usr/bin/zip -qry Meridian3D-unsigned.ipa Payload
-          unzip -l Meridian3D-unsigned.ipa
+      - name: Verify IPA structure and metadata
+        run: |
+          set -euo pipefail
+          unzip -t Meridian3D-unsigned.ipa
+          APP="Payload/Meridian3D.app"
+          unzip -q Meridian3D-unsigned.ipa -d verify
+          APP="verify/Payload/Meridian3D.app"
+          test -d "$APP"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx 'com.andgye.meridian3d'
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist" | grep -Fx '16.0'
+          EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
+          test -f "$APP/$EXEC"
+          xcrun lipo -archs "$APP/$EXEC" | grep -q 'arm64'
+          file "$APP/$EXEC"
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian3D-unsigned-IPA-${{ matrix.runner }}
+          name: Meridian3D-unsigned-IPA
           path: Meridian3D-unsigned.ipa
           if-no-files-found: error
+          retention-days: 30
