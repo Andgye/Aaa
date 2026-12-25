@@ -34,6 +34,7 @@ struct ContentView: View {
                                 Text("示意模型 · 非临床解剖数据").font(.system(size:10,weight:.medium))
                                     .padding(8).background(.black.opacity(0.55),in:Capsule()).padding(10)
                             }
+                        cameraPanel
                         layerPanel
                         pointPanel
                         referencePanel
@@ -60,6 +61,31 @@ struct ContentView: View {
             Spacer()
             Image(systemName:"waveform.path.ecg").font(.system(size:28,weight:.light)).foregroundColor(.cyan)
         }.foregroundColor(.white)
+    }
+
+    private var cameraPanel: some View {
+        HStack(spacing:8) {
+            cameraButton("正面","viewfinder") { anatomy.showFront() }
+            cameraButton("背面","arrow.uturn.backward") { anatomy.showBack() }
+            cameraButton("左侧","arrow.left") { anatomy.showLeft() }
+            cameraButton("右侧","arrow.right") { anatomy.showRight() }
+        }
+        .padding(10)
+        .background(Color.white.opacity(0.055),in:RoundedRectangle(cornerRadius:16))
+    }
+
+    private func cameraButton(_ title:String,_ icon:String,action:@escaping () -> Void) -> some View {
+        Button(action:action) {
+            VStack(spacing:5) {
+                Image(systemName:icon).font(.system(size:14,weight:.semibold))
+                Text(title).font(.system(size:11,weight:.semibold))
+            }
+            .foregroundColor(.cyan)
+            .frame(maxWidth:.infinity)
+            .padding(.vertical,8)
+            .background(Color.cyan.opacity(0.08),in:RoundedRectangle(cornerRadius:11))
+        }
+        .buttonStyle(.plain)
     }
 
     private var layerPanel: some View {
