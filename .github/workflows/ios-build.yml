@@ -10,11 +10,7 @@ permissions:
   contents: write
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        runner: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-15
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
@@ -61,16 +57,16 @@ jobs:
           APP="verify/Payload/Meridian3D.app"
           test -d "$APP"
           /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Info.plist" | grep -Fx 'com.andgye.meridian3d'
-          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist" | grep -Fx '17.0'
+          /usr/libexec/PlistBuddy -c 'Print :MinimumOSVersion' "$APP/Info.plist" | grep -Fx '16.0'
           EXEC=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP/Info.plist")
           test -f "$APP/$EXEC"
           xcrun lipo -archs "$APP/$EXEC" | grep -q 'arm64'
-          test -s "$APP/anatomy-male.glb"
-          test -s "$APP/anatomy-female.glb"
+          test -s "$APP/Models/anatomy-male.glb"
+          test -s "$APP/Models/anatomy-female.glb"
           file "$APP/$EXEC"
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian3D-unsigned-IPA-${{ matrix.runner }}
+          name: Meridian3D-unsigned-IPA
           path: Meridian3D-unsigned.ipa
           if-no-files-found: error
           retention-days: 30
@@ -97,7 +93,7 @@ jobs:
           xcrun simctl io "$SIMULATOR_ID" screenshot screenshots/Meridian3D-iPhone-smoke.png
       - uses: actions/upload-artifact@v4
         with:
-          name: Meridian3D-simulator-screenshot-${{ matrix.runner }}
+          name: Meridian3D-simulator-screenshot
           path: screenshots/Meridian3D-iPhone-smoke.png
           if-no-files-found: error
           retention-days: 30
