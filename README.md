@@ -1,25 +1,39 @@
-# Meridian 3D — iOS 16
+# Meridian 3D — 经络数字人体
 
-SwiftUI + SceneKit learning app built with GitHub Actions on macOS 15. Bundle ID: `com.andgye.meridian3d`.
+iOS 16+ SwiftUI + SceneKit application. Bundle ID: `com.andgye.meridian3d`.
 
-## Two display modes
-- **经络穴位 (Meridian)**: holographic blue body silhouette with glowing meridian paths, organ silhouettes, and tappable acupoint markers; includes searchable acupoint knowledge cards with location, traditional use, classical text (where verified), modern note, caution, and bibliographic source.
-- **人体骨骼 (Skeleton)**: the same holographic body with a detailed procedural skeleton — skull and jaw, segmented spine (7 cervical / 12 thoracic / 5 lumbar + sacrum), 12 pairs of ribs, sternum, clavicles, scapulae, pelvis, upper/lower limb bones, hand/foot bones, and highlighted joints.
+## Current implementation
 
-Camera presets: front / back / left / right. Independent layer toggles: body, bones, organs, meridians, acupoint markers.
+- Two presentation modes: holographic visualization and anatomical model view.
+- Male and female full-body GLB assets downloaded during the cloud build.
+- Model layer controls for skin, skeleton, muscles, organs, vessels, and nerves.
+- SceneKit camera controls and front / back / left / right camera presets.
+- Acupoint reference catalogue with traditional location descriptions, references, cautions, and explanatory notes.
+- Xcode project generated with XcodeGen; cloud build runs on GitHub Actions.
 
-## Acupoint dataset
-36 common acupoints, version `v0.2 · 2026-12-25`. Each entry carries `source`, `classicalText` (only where directly quoted from cited literature), and `modernNote`, keeping classical wording separate from modern explanation. 3D coordinates are schematic and **not** anthropometrically calibrated.
+## Model assets and attribution
 
-## Accuracy and scope
-This is an educational prototype, **not** a clinically validated anatomical atlas. The 3D body, skeletal structures, organs, meridian paths, and point coordinates are procedural illustrative geometry. The text is not a substitute for source-critical review of authoritative standards. It must not be used to diagnose, treat, needle, or prescribe moxibustion.
+The build downloads the male and female GLB files from `open-anatomy-3d@0.1.0`. The model assets are distributed under CC BY 4.0 and incorporate:
 
-## Before calling this a production release
-1. Integrate properly licensed, anatomically validated 3D assets with source attribution and redistribution rights.
-2. Replace illustrative point positions with a cited, expert-reviewed dataset and verify front/back views and body proportions.
-3. Complete the twelve regular channels, eight extraordinary vessels, and extra points with provenance and clear separation of classical text, modern interpretation, and attributed viewpoints.
-4. Add the requested pain-region learning index with explicit non-diagnostic boundaries.
-5. Test on supported iOS devices and verify TrollStore installation on the target device.
+- BodyParts3D © Database Center for Life Science (DBCLS), CC BY 4.0.
+- Human Reference Atlas / HuBMAP, CC BY 4.0.
+- MakeHuman, CC0.
 
-## Build
-Push to `main` or manually run the iOS Cloud Build workflow. Two macOS runner pools (`macos-15`, `macos-15-intel`) build in parallel without cancelling queued runs; download any `Meridian3D-unsigned-IPA-*` artifact. The IPA is uploaded right after structure/metadata verification and before the simulator smoke test, so a simulator failure will not block IPA delivery. The artifact is unsigned; installation depends on device and TrollStore compatibility.
+The integrated and modified model distribution is attributed to the open-anatomy-3d project and remains subject to CC BY 4.0. Preserve attribution when redistributing the application or model assets. This project is for education and visualization, not diagnosis or treatment.
+
+## Accuracy boundaries
+
+- The acupoint catalogue contains educational reference text. Its stored 3D coordinates are schematic and are **not** registered to the imported anatomy meshes.
+- Do not interpret the current point catalogue as validated surface placement or as needle-placement guidance.
+- The six layer controls depend on successful identification of the source GLB node hierarchy; visual verification is required before describing every layer as independently functional.
+- The application is not a clinically validated anatomical atlas.
+
+## Cloud build
+
+The workflow downloads model assets, generates the Xcode project, resolves Swift packages, builds an unsigned iOS app, validates the packaged model resources, and builds a simulator app for visual smoke testing.
+
+The generated IPA is unsigned. It is not a ready-to-install App Store package; installation requires an appropriate signing and provisioning process. Simulator screenshots are build artifacts and must be reviewed before accepting a visual milestone.
+
+## Development status
+
+This is an active development branch. Do not treat a successful compile as proof of anatomical accuracy, correct point placement, or production readiness. Keep changes on `feature/real-anatomy-model` until the model and visual output have been reviewed.
