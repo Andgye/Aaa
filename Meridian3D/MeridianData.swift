@@ -24,6 +24,16 @@ struct MeridianGroup: Identifiable {
         MeridianGroup(code: "SP", name: "足太阴脾经", shortName: "脾经", color: UIColor(red: 1.00, green: 0.60, blue: 0.26, alpha: 1), paths: [
             [SCNVector3(-0.14, -1.30, 0.10), SCNVector3(-0.13, -0.77, 0.11), SCNVector3(-0.19, -0.65, 0.10), SCNVector3(-0.18, 0.10, 0.12), SCNVector3(-0.14, 0.52, 0.14)]
         ]),
+        // The following five primary channels are listed in the UI now, but their
+        // surface paths are intentionally empty until anatomically registered to the
+        // licensed male/female meshes. Never draw guessed lines as clinical pathways.
+        MeridianGroup(code: "HT", name: "手少阴心经", shortName: "心经", color: UIColor(red: 1.00, green: 0.38, blue: 0.46, alpha: 1), paths: []),
+        MeridianGroup(code: "SI", name: "手太阳小肠经", shortName: "小肠经", color: UIColor(red: 0.92, green: 0.55, blue: 0.35, alpha: 1), paths: []),
+        MeridianGroup(code: "KI", name: "足少阴肾经", shortName: "肾经", color: UIColor(red: 0.48, green: 0.68, blue: 1.00, alpha: 1), paths: []),
+        MeridianGroup(code: "PC", name: "手厥阴心包经", shortName: "心包经", color: UIColor(red: 0.92, green: 0.42, blue: 0.72, alpha: 1), paths: []),
+        MeridianGroup(code: "SJ", name: "手少阳三焦经", shortName: "三焦经", color: UIColor(red: 0.40, green: 0.86, blue: 0.78, alpha: 1), paths: []),
+        MeridianGroup(code: "GB", name: "足少阳胆经", shortName: "胆经", color: UIColor(red: 0.72, green: 0.86, blue: 0.35, alpha: 1), paths: []),
+        MeridianGroup(code: "LR", name: "足厥阴肝经", shortName: "肝经", color: UIColor(red: 0.40, green: 0.82, blue: 0.55, alpha: 1), paths: []),
         MeridianGroup(code: "GV", name: "督脉", shortName: "督脉", color: UIColor(red: 1.00, green: 0.90, blue: 0.42, alpha: 1), paths: [
             [SCNVector3(0, 1.84, 0.02), SCNVector3(0, 1.48, -0.10), SCNVector3(0, 1.20, -0.14), SCNVector3(0, 0.50, -0.15), SCNVector3(0, 0.08, -0.12)]
         ]),
@@ -40,6 +50,13 @@ struct MeridianGroup: Identifiable {
         if name.contains("大肠经") { return "LI" }
         if name.contains("胃经") { return "ST" }
         if name.contains("脾经") { return "SP" }
+        if name.contains("心经") { return "HT" }
+        if name.contains("小肠经") { return "SI" }
+        if name.contains("肾经") { return "KI" }
+        if name.contains("心包经") { return "PC" }
+        if name.contains("三焦经") { return "SJ" }
+        if name.contains("胆经") { return "GB" }
+        if name.contains("肝经") { return "LR" }
         if name.contains("膀胱经") { return "BL" }
         if name == "督脉" { return "GV" }
         if name == "任脉" { return "CV" }
