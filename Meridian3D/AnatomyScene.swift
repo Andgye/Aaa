@@ -41,8 +41,6 @@ final class AnatomyScene {
         loadModel(.male)
     }
 
-    var isModelReady: Bool { modelAsset != nil }
-
     func setSex(_ sex: AnatomySex) {
         guard sex != currentSex || modelAsset == nil else { return }
         loadModel(sex)
